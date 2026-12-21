@@ -13,7 +13,8 @@ DS = 'https://www.kingbrightusa.com/images/catalog/SPEC/SC10-21EWA.pdf'
 derive_symbol('Display_Character:SC39-11EWA', 'SC10-21EWA',
               renumber={'A': '7', 'B': '6', 'C': '4', 'D': '2', 'E': '1', 'F': '9', 'G': '10', 'DP': '5'},
               props={'Value': 'SC10-21EWA', 'Footprint': 'cmt:Kingbright_SC10-21', 'Datasheet': DS,
-                     'Description': '1.0 in single digit 7-segment display, common cathode, right-hand DP (Kingbright SC10-21 family)'},
+                     'Description': '1.0 in single digit 7-segment display, common cathode, right-hand DP (Kingbright SC10-21 family)',
+                     'ki_fp_filters': 'Kingbright*SC10?21*'},
               out_path=os.path.join(HERE, 'cmt.kicad_sym'), pin_type='passive')
 pads = {}
 for i in range(5):

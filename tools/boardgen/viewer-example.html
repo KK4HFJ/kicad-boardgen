@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast clock board in 3D</title>
+<meta name="claude:search" content="An interactive 3D model of a through-hole circuit board for a model railroad fast clock, with four large seven-segment digits, DIP chip sockets and green screw terminals. Drag to turn the board, scroll or pinch to zoom, and use the buttons to jump to top, angled, front, side and bottom views. Also known as a PCB 3D viewer or board preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0d1410);--ink:light-dark(#111a14,#e8efe9);--field:light-dark(#1d3a28,#0a1f12);--muted:light-dark(#4b5a50,#a9b8ad);--cu:#d98b3a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font:700 clamp(28px,5vw,44px)/1.05 "Space Grotesk",system-ui,sans-serif;margin:0}
+.facts{color:var(--muted);font-size:15px;margin:0}
+.stage{background:radial-gradient(circle at 50% 40%,#2c5a3d 0,var(--field) 70%);position:relative}
+model-viewer{display:block;width:100%;height:min(72vh,760px);--poster-color:transparent;background:transparent}
+.bar{max-width:1240px;margin:0 auto;padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--cu);border-color:var(--cu);color:#111}
+button:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.hint{color:var(--muted);font-size:14px;margin-left:auto}
+#load{position:absolute;inset:auto 0 16px;text-align:center;color:#e8efe9;font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px}
+main h2{font:700 20px/1.2 "Space Grotesk",system-ui,sans-serif;margin:0 0 6px}
+main p{margin:0;max-width:70ch}
+.n{font:700 32px/1.1 "Space Grotesk",system-ui,sans-serif;color:var(--cu)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chilkoot fast clock board</h1>
+  <p class="facts">rev 2 · 130 × 134 mm · 2 layers · through-hole · 11 DIP sockets</p>
+</header>
+<div class="stage">
+  <!-- src: the .glb (out/3d/<name>.glb); on a claude.ai artifact page, its /_blob/<id> url after upload_asset -->
+  <model-viewer id="mv" src="board.glb" alt="3D model of the fast clock circuit board" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1500" rotation-per-second="18deg" shadow-intensity="0.8" exposure="1.05" camera-orbit="-25deg 55deg auto" interaction-prompt="none"></model-viewer>
+  <div id="load">Loading the board model (7.7 MB)…</div>
+</div>
+<div class="bar" id="views"></div>
+<main>
+  <section><div class="n">0 / 0 / 0</div><h2>DRC clean</h2><p>No violations, no unconnected pads and no schematic mismatches, with every check turned on.</p></section>
+  <section><div class="n">7:00</div><h2>Starts at seven</h2><p>Simulated on the exported netlist: power-up and Start of Day load 7:00, and 1440 fast minutes step through all 720 readings.</p></section>
+  <section><div class="n">13.8 mm</div><h2>Tallest part</h2><p>The screw terminals along the bottom edge. The 1-inch displays stand 10.5 mm, the colon LEDs 11.6 mm.</p></section>
+</main>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<script>
+{
+  const mv = document.getElementById('mv');
+  const load = document.getElementById('load');
+  const views = [
+    ['Angled', '-25deg 55deg auto'],
+    ['Top', '0deg 0deg auto'],
+    ['Front', '0deg 85deg auto'],
+    ['Side', '90deg 85deg auto'],
+    ['Bottom', '0deg 180deg auto'],
+  ];
+  const bar = document.getElementById('views');
+  bar.innerHTML = views.map(([n], i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}">${n}</button>`).join('')
+    + '<button type="button" id="spin" aria-pressed="true">Turn slowly</button>'
+    + '<span class="hint">Drag to turn · scroll or pinch to zoom</span>';
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'spin') {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', on); mv.autoRotate = on; return;
+    }
+    bar.querySelectorAll('[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    mv.cameraOrbit = views[+b.dataset.i][1];
+    mv.autoRotate = false; document.getElementById('spin').setAttribute('aria-pressed', 'false');
+  });
+  mv.addEventListener('progress', e => { load.textContent = e.detail.totalProgress < 1 ? `Loading the board model… ${Math.round(e.detail.totalProgress * 100)}%` : ''; });
+  mv.addEventListener('error', () => { load.textContent = 'The 3D model could not load in this viewer.'; });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mv.autoRotate = false; document.getElementById('spin').setAttribute('aria-pressed', 'false'); }
+}
+</script>
+</body>
+</html>

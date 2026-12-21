@@ -52,7 +52,13 @@ installed, and the order of work from a circuit to fab files.
    connector orientation. Run `tools/body_clearance.py` for tall parts and connectors.
 8. **Outputs.** `run.py <proj> export`: schematic PDF/SVG, renders, Gerbers (Protel names) + one Excellon file
    + drill map zipped (works at PCBWay and OSH Park), BOM CSV (`gen/bomdata.py` with looked-up numbers),
-   project zip. Breadboard picture with the Fritzing MCP if asked.
+   project zip, and `out/3d/<name>.glb`. For a rotatable view, make a page with `<model-viewer>`
+   (cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0) that loads the .glb; template:
+   `tools/boardgen/viewer-example.html` (on a claude.ai artifact page: publish the page, declare the `assets`
+   capability, `upload_asset` the .glb, point `src` at its `/_blob/` url).
+   Breadboard pictures with the Fritzing MCP if asked; `cmt-fastclock/fritzing/` splits a board too big for one
+   breadboard into two through a link header, proves the split, and routes the jumpers so nothing looks connected
+   that isn't. Its schematic views are not good enough to publish; the KiCad schematic is the schematic.
 9. **Deliver and record.** Upload to the Drive folder named in the brief. `create_file` file references only
    work for files inside the session's working folder (copy them there first). Reply in the Slack thread with
    board size, ERC/DRC results and every guess. Update `NOTEBOOK.md`, and keep a copy of decisions where the team keeps records.

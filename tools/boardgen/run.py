@@ -10,7 +10,7 @@ Steps (default: all, in order) - stops at the first failure:
   route    Freerouting headless
   finish   import SES, pours, fill
   drc      kicad-cli DRC with --schematic-parity, all severities: must be 0 / 0 / 0
-  export   schematic PDF+SVG, 3D renders, Gerbers + Excellon + map and the fab zip, BOM (gen/bomdata.py), project zip
+  export   schematic PDF+SVG, 3D renders, GLB 3D model, Gerbers + Excellon + map and the fab zip, BOM (gen/bomdata.py), project zip
 The project name is the folder name. Outputs go to <project>/out/."""
 import os, sys, subprocess, json, glob, zipfile, importlib.util
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -73,6 +73,12 @@ def export(proj, name, sch, pcb, net, out, cli):
     sh([cli, 'pcb', 'render', '-o', os.path.join(rd, name + '-top.png'), '--side', 'top', '--quality', 'high', '-w', '1904', '-h', '1904', pcb])
     sh([cli, 'pcb', 'render', '-o', os.path.join(rd, name + '-iso.png'), '--rotate', '-50,0,-25', '--quality', 'high', '-w', '1904', '-h', '1400', pcb])
     sh([cli, 'pcb', 'render', '-o', os.path.join(rd, name + '-bottom.png'), '--side', 'bottom', '--quality', 'high', '-w', '1904', '-h', '1904', pcb])
+    # interactive 3D: GLB without pours and pad copper (26 MB -> ~8 MB on the fast clock); view it in a
+    # <model-viewer> page (artifact pages take .glb only as an uploaded asset, see AGENTS.md)
+    td = os.path.join(out, '3d'); os.makedirs(td, exist_ok=True)
+    sh([cli, 'pcb', 'export', 'glb', '-f', '--include-tracks', '--include-silkscreen', '--include-soldermask',
+        '-o', os.path.join(td, name + '.glb'), pcb])
+    print('3D model:', os.path.join(td, name + '.glb'))
     gd = os.path.join(out, 'gerbers')
     for f in glob.glob(os.path.join(gd, '*')): os.remove(f)
     os.makedirs(gd, exist_ok=True)
