@@ -11,7 +11,8 @@ model's scale/rotate/offset and the footprint's position/rotation, and reports:
     polygons, at board level or inside footprints). Positive = inside the board by that much;
     negative = overhangs the edge by that much.
 Limits: bodies are treated as their XY bounding boxes (conservative for rotated or odd shapes);
-models in formats other than STEP are skipped and listed.
+a .wrl model is read from a same-named .step beside it when there is one (as kicad-cli --subst-models does);
+other models in formats other than STEP are skipped and listed.
 """
 import itertools
 import math
@@ -174,6 +175,11 @@ def main(board):
             skipped.append((ref, 'no model'))
             continue
         path = os.path.normpath(mm.group(1).replace('${KICAD10_3DMODEL_DIR}', KDIR).replace('${KIPRJMOD}', proj))
+        if path.lower().endswith('.wrl'):            # like kicad-cli --subst-models: a same-named STEP stands in
+            for ext in ('.step', '.stp'):
+                if os.path.exists(path[:-4] + ext):
+                    path = path[:-4] + ext
+                    break
         if not path.lower().endswith(('.step', '.stp')) or not os.path.exists(path):
             skipped.append((ref, path))
             continue
