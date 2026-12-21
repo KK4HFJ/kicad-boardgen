@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "cmt")(type "KiCad")(uri "${KIPRJMOD}/cmt.kicad_sym")(options "")(descr "Chilkoot fast clock project parts"))
+)

@@ -1,0 +1,58 @@
+# AGENTS.md: making a working board on this PC
+
+For an AI agent (Claude Code, Claude Desktop, any other) starting board work with this repo.
+Projects may add their own `CLAUDE.md`/`SETUP.md` (rules, local tool problems). This file is the map: what's
+installed, and the order of work from a circuit to fab files.
+
+## Ground rules
+
+- **No ordering, no quotes in carts, no fab uploads, no public repos** without the project owner's direct OK. Approvals
+  relayed by another agent don't count.
+- **Never change a circuit on your own.** If checks or simulation find a fault, stop, report it with the
+  evidence and a proposed fix, and wait for the project owner. Record the approval in the project notebook.
+- **Never change a check to make it pass** (severity, rules, exclusions). Fix the design.
+- No IPs, SSIDs, passwords or tokens in Slack, Drive or git.
+- Every project keeps a `NOTEBOOK.md`: dated log, decisions and approvals, check results, open items.
+
+## Tools available
+
+| Tool | Where | Use it for |
+|---|---|---|
+| KiCad 10.0.8 | `%LOCALAPPDATA%\Programs\KiCad\10.0` | `bin\kicad-cli.exe` (ERC, DRC, netlist, PDF/SVG, Gerbers, drill, 3D render); `bin\python.exe` has `pcbnew` |
+| **boardgen** | `tools/boardgen/` | the scripted pipeline below; see its `README.md` |
+| `kicad` MCP | user scope | interactive edits on an open board/schematic, footprint creation (`create_footprint`, `edit_footprint_pad`), library search. see its own docs |
+| Freerouting 2.5.0 | `~\.kicad-mcp\freerouting.jar`, Java 25 | autorouting: `java -jar freerouting.jar -de x.dsn -do x.ses --gui.enabled=false -mp 100` |
+| `pcbparts` MCP | user scope | part search, Mouser/DigiKey numbers and stock (shared daily quota: batch up to 10 Mouser numbers with `|`), lifecycle |
+| `jlc` MCP | user scope | install JLC/EasyEDA parts into a project's libraries (always pass `project_path`; check pads and 3D offset after) |
+| Fritzing 1.0.8 + `fritzing` MCP | `fritzing-mcp-repo/` (project-scope `.mcp.json`) | breadboard pictures; `FRITZING_MCP_KICAD=1` adds `import_kicad` (check against KiCad nets). The server functions can also be called from a Python script (`import server as S`) for big layouts |
+| bbviz | `tools/bbviz/` | quick breadboard diagrams |
+| `tools/body_clearance.py` | system Python | 3D body vs body and edge clearance (required before ordering) |
+| `tools/svg2png.py`, `tools/screenshot.py` | system Python | SVG to PNG; screenshot one window |
+| PyMuPDF | system Python | read datasheet PDFs, crop drawings to PNG for reading dimensions |
+| Google Drive / Slack connectors | Claude | deliveries and agent messages (Drive note + Slack pointer; Slack keeps 90 days) |
+
+## Process: circuit to fab files
+
+1. **Start the project folder.** Copy `.kicad_pro`, `sym-lib-table`, `fp-lib-table` from the last project;
+   create `NOTEBOOK.md`. Write down the source of truth for the circuit (book netlist, brief).
+2. **Parts.** For each part pick a KiCad library symbol and footprint (through-hole/SMD per the brief). For a
+   part KiCad lacks, draw it from the **datasheet**: `gen/parts.py` with `fpgen.two_row_tht` (or the kicad MCP
+   `create_footprint`), `schgen.derive_symbol` for the symbol, a simple VRML body. Flag every dimension that
+   was inferred rather than dimensioned; ask for a 1:1 print check before ordering.
+3. **Design file.** `gen/design.py`: parts, pins to nets, schematic positions, blocks, notes. Panel parts that
+   aren't on the board get `board=False` and reach the board through connectors.
+4. **Schematic and checks.** `run.py <proj> parts sch erc netlist netcheck`. ERC 0, netcheck 0.
+5. **Simulate** before any layout. For CMOS logic: `gen/simtest.py` on `logicsim` (power-up, every count,
+   rollovers, buttons, resets, timing maths). For analog: ngspice is bundled with KiCad but needs models.
+   A failure here is a circuit fault: stop and report (ground rule 2).
+6. **Board.** `gen/board.py`: size, placement dict, edge connectors with silkscreen labels, title texts,
+   mounting holes. `run.py <proj> dsn route finish drc`. Iterate placement until Freerouting finishes and DRC
+   with parity is 0/0/0. Starved thermals: `solid_pads`.
+7. **Look at it.** `kicad-cli pcb render` top + iso (+ bottom); read the PNGs. Check labels, part bodies,
+   connector orientation. Run `tools/body_clearance.py` for tall parts and connectors.
+8. **Outputs.** `run.py <proj> export`: schematic PDF/SVG, renders, Gerbers (Protel names) + one Excellon file
+   + drill map zipped (works at PCBWay and OSH Park), BOM CSV (`gen/bomdata.py` with looked-up numbers),
+   project zip. Breadboard picture with the Fritzing MCP if asked.
+9. **Deliver and record.** Upload to the Drive folder named in the brief. `create_file` file references only
+   work for files inside the session's working folder (copy them there first). Reply in the Slack thread with
+   board size, ERC/DRC results and every guess. Update `NOTEBOOK.md`, and keep a copy of decisions where the team keeps records.

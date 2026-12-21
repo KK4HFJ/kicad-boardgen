@@ -1,2 +1,46 @@
 # kicad-boardgen
-Scripted KiCad 10 boards: parts-and-nets file to fab outputs, with ERC, netlist check, logic simulation, Freerouting and DRC parity at every step
+
+Scripted KiCad 10 boards, from a parts-and-nets file to fab outputs, with a check at every step:
+
+```
+design.py -> schematic -> ERC -> netlist check -> logic simulation -> placement -> Freerouting
+          -> GND pours -> DRC with schematic parity -> PDF/SVG, 3D renders, Gerbers + drill zip, BOM, project zip
+```
+
+The pipeline stops at the first failed check. A failure is fixed in the design, never by loosening the check.
+
+- **Package:** [`tools/boardgen/`](tools/boardgen/README.md). What each module does, and the KiCad 10 problems it works around.
+- **For AI agents:** [`AGENTS.md`](AGENTS.md). The tools and the step-by-step process from a circuit to fab files.
+- **Worked example:** [`cmt-fastclock/`](cmt-fastclock/). A 12 V CMOS fast clock: 555, 4 × CD40192, 4 × CD4511, CD4081, CD40106, four 1-inch displays, through-hole. Its logic simulation found a real load-timing fault in the published circuit (a level-sensitive CD40192 preset), which ERC and DRC can't see.
+
+## Requirements
+
+- KiCad 10 (tested with 10.0.8 on Windows). `kicad-cli` plus KiCad's bundled Python, which provides `pcbnew`.
+- Freerouting 2.5 and Java 25, for autorouting.
+- Python 3.12. The package itself needs nothing outside the standard library.
+- Paths come from `tools/boardgen/kicadpaths.py`. Defaults are the per-user Windows KiCad install and `~/.kicad-mcp/freerouting.jar`. Override them with `KICAD_DIR`, `FREEROUTING_JAR` and `JAVA`.
+
+## Setting up the tools
+
+Install steps for KiCad 10, Freerouting with Java 25, and the KiCad, pcbparts and jlc MCP servers are in
+[`ai-pcb-pipeline-instructions.md`](https://github.com/KK4HFJ/claude-kicad-test-led/blob/main/ai-pcb-pipeline-instructions.md)
+in claude-kicad-test-led, the first board made this way. This repo adds the scripted pipeline and
+`tools/body_clearance.py`, the 3D-body clearance check (copied from that repo).
+
+## Quick start
+
+```
+python tools/boardgen/run.py cmt-fastclock            # every step
+python tools/boardgen/run.py cmt-fastclock sch erc netlist netcheck sim
+```
+
+Outputs go to `cmt-fastclock/out/`. Generated files (schematic, board, netlist, outputs) are not tracked here; the pipeline rebuilds them.
+
+## Breadboard pictures
+
+For a Fritzing breadboard drawing that matches the board, use
+[fritzing-mcp](https://github.com/KK4HFJ/fritzing-mcp) with `FRITZING_MCP_KICAD=1`. Its `import_kicad` reads the netlist boardgen exports, and it checks every breadboard edit against the KiCad nets.
+
+## Status
+
+Private, first used 2026-12-21. No licence chosen yet.

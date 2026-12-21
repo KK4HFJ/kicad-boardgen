@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "cmt")(type "KiCad")(uri "${KIPRJMOD}/cmt.pretty")(options "")(descr "Chilkoot fast clock project footprints"))
+)
