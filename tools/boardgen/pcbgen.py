@@ -9,7 +9,8 @@ A project's gen/board.py defines CFG and calls pcbgen.main(CFG, step):
   finish  place + texts again (deterministic), import the SES, pours, solid pads, fill, save
 CFG keys: dir, name, size (W, H), origin, corner, placement {ref: (x, y, rot)}, edge_parts [refs],
   edge_start, edge_gap, edge_labels {ref: (heading, [pin names])}, ref_above [refs], solid_pads [(ref, pin)], auto_solid (default True: pads DRC calls starved_thermal get a solid connection after the fill),
-  pour_nets ['GND'], texts [(text, x, y, size, bold)], fp_libs {lib: .pretty path}, holes_prefix 'H'.
+  pour_nets ['GND'], texts [(text, x, y, size, bold)], silk_shapes [('line'|'arc'|'dot'|'circle', ...)] (see silk_shape),
+  fp_libs {lib: .pretty path}, holes_prefix 'H', edge_keepout (mm of no-track strip along the outline for routing, 0.6).
 Coordinates are mm from the board's top-left corner."""
 import os, sys, json, subprocess
 import pcbnew
@@ -128,6 +129,27 @@ def texts(cfg, b):
         fps[ref].Reference().SetVisible(False)
     for (s, x, y, size, bold) in cfg.get('texts', []):
         add_text(cfg, b, s, x, y, size, bold)
+    for sh in cfg.get('silk_shapes', []):
+        silk_shape(cfg, b, sh)
+
+def silk_shape(cfg, b, sh):
+    """('line', x1, y1, x2, y2, w) | ('arc', cx, cy, r, a0, a1, w) degrees, 0 = +x, clockwise on screen |
+    ('dot', cx, cy, r) filled circle | ('circle', cx, cy, r, w). Board coordinates, F.SilkS."""
+    import math
+    s = pcbnew.PCB_SHAPE(b); s.SetLayer(pcbnew.F_SilkS); k = sh[0]
+    if k == 'line':
+        s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetStart(_v(cfg, sh[1], sh[2])); s.SetEnd(_v(cfg, sh[3], sh[4])); s.SetWidth(mm(sh[5]))
+    elif k == 'arc':
+        cx, cy, r, a0, a1, w = sh[1:]
+        pt = lambda a: _v(cfg, cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+        s.SetShape(pcbnew.SHAPE_T_ARC); s.SetArcGeometry(pt(a0), pt((a0 + a1) / 2.0), pt(a1)); s.SetWidth(mm(w))
+    elif k in ('dot', 'circle'):
+        s.SetShape(pcbnew.SHAPE_T_CIRCLE); s.SetCenter(_v(cfg, sh[1], sh[2])); s.SetEnd(_v(cfg, sh[1] + sh[3], sh[2]))
+        if k == 'dot': s.SetFilled(True); s.SetWidth(mm(0.1))
+        else: s.SetWidth(mm(sh[4]))
+    else:
+        raise SystemExit('unknown silk shape ' + k)
+    b.Add(s)
 
 def outline_ok(cfg):
     """kicad-cli DRC never opens a dialog; use it to catch a malformed outline before the DSN export."""
@@ -144,7 +166,22 @@ def dsn(cfg):
     ok, bad = outline_ok(cfg)
     if not ok: raise SystemExit('board outline problem, not exporting DSN: %s' % bad)
     b = pcbnew.LoadBoard(brd_path(cfg))
+    edge_keepout(cfg, b)     # in the routing copy only: finish() places the board again without it
     print('DSN', pcbnew.ExportSpecctraDSN(b, os.path.join(cfg['dir'], 'route', cfg['name'] + '.dsn')))
+
+def edge_keepout(cfg, b, w=None):
+    """The DSN export does not carry KiCad's board-edge clearance, so Freerouting may run a track along the
+    outline. Add no-track/no-via strips just inside the edge (edge_keepout mm, default 0.6) before exporting."""
+    W, H = cfg['size']; w = cfg.get('edge_keepout', 0.6) if w is None else w
+    for (x0, y0, x1, y1) in [(0, 0, W, w), (0, H - w, W, H), (0, 0, w, H), (W - w, 0, W, H)]:
+        z = pcbnew.ZONE(b); z.SetIsRuleArea(True)
+        z.SetDoNotAllowTracks(True); z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False); z.SetDoNotAllowZoneFills(False)
+        ls = pcbnew.LSET(); ls.AddLayer(pcbnew.F_Cu); ls.AddLayer(pcbnew.B_Cu); z.SetLayerSet(ls)
+        ol = z.Outline(); ol.NewOutline()
+        for (x, y) in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]:
+            ol.Append(_v(cfg, x, y).x, _v(cfg, x, y).y)
+        b.Add(z)
 
 def route(cfg, passes=100):
     r = os.path.join(cfg['dir'], 'route')

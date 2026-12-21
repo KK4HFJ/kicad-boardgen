@@ -1,6 +1,8 @@
 """Chilkoot fast clock: parts and nets exactly as in the book note (2026-12-21), plus the approved
 START_D change (Steve, 2026-12-21): hours-units P1/P2 from START through 100k with 0.1u to 0V, so the
 level-sensitive CD40192 load still sees 0111 when the stretched LOAD_H releases.
+Rev 3 (Steve, 2026-12-21): J7, a 2.1 mm DC barrel jack (centre +) in parallel with J1. Board-only addition: the
+circuit and the book's schematic and parts list are unchanged.
 Run: python gen/design.py  -> cmt-fastclock.kicad_sch"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
@@ -27,6 +29,7 @@ FP = {
     'T2':    'TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal',
     'T3':    'TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal',
     'HOLE':  'MountingHole:MountingHole_3.2mm_M3',
+    'JACK':  'cmt:BarrelJack_CUI_PJ-063AH_Horizontal_Edge',   # stock PJ-063AH, silk trimmed at the mouth
 }
 
 
@@ -92,6 +95,9 @@ R('R7', '1M', 'H_RQ', GND, (492.76, 116.84))
 
 # ---------------- power in, flags, decoupling ----------------
 part('J1', 'Connector:Screw_Terminal_01x02', '12V IN', 'T2', {'1': P12, '2': GND}, (523.24, 60.96))
+# rev 3: DC barrel jack in parallel with J1 (pin 1 = centre pin = +12V, pin 2 = sleeve = 0V); not in the book
+part('J7', 'Connector:Barrel_Jack', '12V DC jack', 'JACK', {'1': P12, '2': GND}, (548.64, 76.2), mpn='PJ-063AH',
+     desc='2.1 mm DC power jack, right angle, centre positive (Same Sky PJ-063AH); parallel with J1')
 for i in range(11):
     C('C%d' % (7 + i), '0.1u', P12, GND, (513.08 + 7.62 * (i % 6), 96.52 + 25.4 * (i // 6)))
 for i, (x, y) in enumerate([(523.24, 142.24), (535.94, 142.24), (548.64, 142.24), (561.34, 142.24)]):
@@ -149,16 +155,17 @@ for n in [
     'T = 0.693 x (R1 + 2 x (R2 + RV1)) x C1: 15 s per fast minute at 4:1 (RV1 about 41k); RV1 0..100k gives 6.5:1..2.6:1.',
     'FAST swaps C1 (100u) for C2 (0.1u). Hours units presets: START_D high loads 0111 = 7, low loads 0001 = 1 (13-detect).',
     'START_D (R37 100k, C18 0.1u) stays high past the 1 ms LOAD_H stretch, so power-up/Start of Day keep 7 (CD40192 PL is level-sensitive).',
-    'Panel parts RV1, SW1-SW4 are wired to J2-J6; they are not on the board. 12 V regulated supply on J1.',
+    'Panel parts RV1, SW1-SW4 are wired to J2-J6; they are not on the board. 12 V regulated supply on J1 or J7.',
+    'J7 (rev 3, board only): 2.1 mm DC jack, centre +, in parallel with J1. Use one or the other; the book circuit is unchanged.',
     'Every CD40192: CPD (4) +12 V, TCD (13) open. CD4511: LT +12 V, LE 0 V, BI +12 V except hours tens (BI = its own Q0).',
     'Design CC BY 4.0. Generated from the book netlist (gen/design.py, tools/boardgen); KiCad 10.',
 ]:
     D.note(n)
 D.notes_at = (15.24, 386.08)
-D.title.update(title='Chilkoot fast clock (CD40192 / CD4511, no microcontroller)', date='2026-12-21', rev='2',
+D.title.update(title='Chilkoot fast clock (CD40192 / CD4511, no microcontroller)', date='2026-12-21', rev='3',
                company='Chilkoot Mining & Timber',
                comments=['Running the Railroad, Book Six: A Fast Clock Without a Computer', 'License: CC BY 4.0',
-                         'rev 2: START_D delay on hours-units P1/P2 (approved 2026-12-21)'])
+                         'rev 2: START_D delay on hours-units P1/P2 (approved 2026-12-21); rev 3: J7 DC jack parallel with J1'])
 
 if __name__ == '__main__':
     D.write(HERE)

@@ -51,19 +51,27 @@ P['C6'] = (120.0, 100.0, 0)
 # approved change 2026-12-21: START_D delay (R37 100k, C18 0.1u) next to hours-units counter U3
 P['R37'] = (55.0, 90.5, 0)
 P['C18'] = (66.0, 90.5, 0)
+# rev 3: J7 DC jack on the right edge, mouth flush with the outline (footprint front face is 12 mm from pin 1)
+JACK_Y = 119.5
+P['J7'] = (W - 12.0, JACK_Y, 90)
 for i, h in enumerate(['H1', 'H2', 'H3', 'H4']):
     P[h] = [(4.0, 4.0, 0), (W - 4.0, 4.0, 0), (4.0, H - 4.0, 0), (W - 4.0, H - 4.0, 0)][i]
 
 CFG = dict(
     dir=HERE, name='cmt-fastclock', size=(W, H), origin=(50.0, 50.0), corner=3.0, placement=P,
     edge_parts=['J1', 'J2', 'J3', 'J4', 'J5', 'J6'], edge_start=12.0, edge_gap=3.0,
-    edge_labels={'J1': ('12V IN', ['+12V', '0V']), 'J2': ('RUN/STOP', ['RUN', '0V']), 'J3': ('START OF DAY', ['START', '0V']),
+    edge_labels={'J1': ('12V IN', ['+ 12V', '- 0V']), 'J2': ('RUN/STOP', ['RUN', '0V']), 'J3': ('START OF DAY', ['START', '0V']),
                  'J4': ('MINUTE', ['MIN', '0V']), 'J5': ('FAST', ['NC', 'COM', 'NO']), 'J6': ('RATE POT', ['END', 'WIPER', 'END'])},
-    ref_above=['C1', 'C4', 'D5', 'D6'],
+    ref_above=['C1', 'C4', 'D5', 'D6', 'J7'],
     solid_pads=[('U11', '7'), ('C5', '2'), ('U6', '5'), ('U1', '1'), ('U9', '5')],   # DRC starved thermals after routing
     pour_nets=['GND'],
     texts=[('CHILKOOT MINING & TIMBER  FAST CLOCK', 65.0, 114.4, 1.6, True),
-           ('Running the Railroad, Book Six  -  CC BY 4.0  -  rev 2, 2026-12-21', 65.0, 116.6, 1.0, False)],
+           ('Running the Railroad, Book Six  -  CC BY 4.0  -  rev 3, 2026-12-21', 65.0, 116.6, 1.0, False),
+           ('12 V DC', 111.0, JACK_Y - 2.6, 1.3, True), ('-', 106.4, JACK_Y + 1.0, 1.6, True),
+           ('+', 115.6, JACK_Y + 1.0, 1.6, True)],
+    # centre-positive symbol beside J7: a C (sleeve, -) around a dot (centre pin, +)
+    silk_shapes=[('arc', 111.0, JACK_Y + 1.0, 1.4, 45, 315, 0.2), ('dot', 111.0, JACK_Y + 1.0, 0.45),
+                 ('line', 107.4, JACK_Y + 1.0, 109.6, JACK_Y + 1.0, 0.2), ('line', 111.0, JACK_Y + 1.0, 114.6, JACK_Y + 1.0, 0.2)],
     fp_libs={'cmt': os.path.join(HERE, 'cmt.pretty')},
 )
 

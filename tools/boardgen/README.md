@@ -12,8 +12,8 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
 | `sexp.py` | any | minimal S-expression parse/dump (`Sym` for bare atoms) |
 | `schgen.py` | system Python | `Design`: parts + nets -> `.kicad_sch` (KiCad 10 format). Every pin gets a 2.54 mm stub and a local label; power pins get power symbols (side-by-side pins on one net share a bus). PWR_FLAGs added. `derive_symbol()` makes a project symbol from a library one with renumbered pins. `show_pins(lib_id)` lists a library symbol's pins. |
 | `netcheck.py` | system Python | KiCad's exported netlist vs the design, pin by pin |
-| `fpgen.py` | system Python | two-row through-hole footprints from datasheet numbers (`two_row_tht`), simple VRML bodies (`vrml_box`, `seven_segment_vrml`) |
-| `pcbgen.py` | **KiCad's Python** | `place` (fresh board from the netlist, outline with 3-point arcs, edge connectors, refdes), `dsn` (+ silkscreen texts, outline check, Specctra export), `route` (Freerouting headless), `finish` (SES import, GND pours, solid pads, fill) |
+| `fpgen.py` | system Python | two-row through-hole footprints from datasheet numbers (`two_row_tht`), simple VRML bodies (`vrml_box`, `seven_segment_vrml`), STEP box bodies (`box_step`) so `pcb export step` includes parts that only have a VRML model |
+| `pcbgen.py` | **KiCad's Python** | `place` (fresh board from the netlist, outline with 3-point arcs, edge connectors, refdes), `dsn` (+ silkscreen texts and `silk_shapes` (line/arc/dot/circle, e.g. a centre-positive symbol), outline check, `edge_keepout` strips, Specctra export), `route` (Freerouting headless), `finish` (SES import, GND pours, solid pads, fill) |
 | `logicsim.py` | system Python | logic-level simulation of CD4000 boards on the exported netlist (40192, 4511, quad gates, inverters, diode-OR, 7-segment read-back) |
 | `bom.py` | system Python | grouped through-hole BOM CSV with manufacturer and distributor numbers, panel parts included |
 | `run.py` | system Python | the whole pipeline, stopping at the first failure |
@@ -57,6 +57,13 @@ Steps: parts, sch, erc, netlist, netcheck, sim, dsn, route, finish, drc, export.
   deterministic. `CFG['solid_pads']` forces pads solid up front.
 - A footprint's bounding box depends on its position: zero it (`SetPosition(0,0)`) before measuring.
 - Local-label nets appear in the netlist as `/NAME`.
+- **Freerouting ignores KiCad's copper-to-edge clearance** (the DSN doesn't carry it). A track landed 0.39 mm
+  from the edge against a 0.5 mm rule. `dsn` adds no-track, no-via rule areas `edge_keepout` mm wide
+  (default 0.6) inside the outline in the routing copy only; `finish` rebuilds the board, so the DRC rule
+  itself is untouched.
+- Edge-mounted parts (a barrel jack flush with the outline): stock footprint silk often runs past the edge
+  (`silk_edge_clearance`). Make a project copy of the footprint with the silk trimmed, rather than ignoring
+  the check.
 
 ## What the logic simulation catches (and doesn't)
 
