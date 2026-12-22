@@ -54,6 +54,7 @@ installed, and the order of work from a circuit to fab files.
 6. **Board.** `gen/board.py`: size, placement dict, edge connectors with silkscreen labels, title texts,
    mounting holes. `run.py <proj> dsn route finish drc`. Iterate placement until Freerouting finishes and DRC
    with parity is 0/0/0. Starved thermals: `solid_pads`.
+   Tracks below the board minimum make `run.py` route again, up to 5 routings; if they all fail, change the placement, not the minimum.
 7. **Look at it.** `kicad-cli pcb render` top + iso (+ bottom); read the PNGs. Check labels, part bodies,
    connector orientation. `run.py <proj> clearance` checks the 3D bodies: overlaps, edges, legs that miss their holes, bodies floating or upside down,
    and any body it could not measure. `run.py <proj> signoff` checks part status and own footprints.

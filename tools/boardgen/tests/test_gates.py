@@ -43,7 +43,7 @@ def edit(p, f, a, b, count=1):
 def run(t, p, *steps, **env):
     if os.name == 'nt': cli = os.path.join(t, 'k.cmd'); open(cli, 'w').write('@"%s" "%s" %%*\n' % (sys.executable, os.path.join(HERE, 'fake_kicad.py')))
     else: cli = os.path.join(t, 'k'); open(cli, 'w').write('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, os.path.join(HERE, 'fake_kicad.py'))); os.chmod(cli, 0o755)
-    code = "import sys; sys.path.insert(0, %r); from boardgen import kicadpaths; kicadpaths.KICAD_CLI = %r; sys.argv = %r; from boardgen import run; run.main()" % (TOOLS, cli, ['run.py', p, *steps])
+    code = "import sys; sys.path.insert(0, %r); from boardgen import kicadpaths; kicadpaths.KICAD_CLI = %r; kicadpaths.KICAD_PY = sys.executable; sys.argv = %r; from boardgen import run; run.main()" % (TOOLS, cli, ['run.py', p, *steps])
     r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env={**os.environ, 'LOCALAPPDATA': t, **env})
     return r.returncode, r.stdout + r.stderr
 
@@ -115,4 +115,30 @@ seg([0.35, 0.8], ['/A', 'GND']); r = gates.track_widths(p, 'demo'); check('track
 seg([0.175], ['/HT_Q0']); r = gates.track_widths(p, 'demo'); check('clock: a track narrowed to 0.175 mm is stopped', len(r[0]) == 1 and '0.175' in r[0][0], r)
 seg([0.21, 0.35], ['/A', 'GND']); r = gates.track_widths(p, 'demo'); check('clock: 0.21 mm, and power narrowed to signal width, are reported', r[0] == [] and len(r[1]) == 2, r)
 shutil.rmtree(t)
+
+# routing again: a stand-in board.py whose Nth routing has the Nth width
+BOARD = """import os, sys
+st = sys.argv[1]; h = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); r = os.path.join(h, 'route'); os.makedirs(r, exist_ok=True)
+log = os.path.join(h, 'log.txt'); open(log, 'a').write(st + ' '); n = open(log).read().split().count('route')
+widths = %r; bad = %r
+if st == bad and n >= 2: sys.exit('board.py broke')
+if st == 'dsn': open(os.path.join(r, 'demo.dsn'), 'w').write('x')
+if st == 'route': open(os.path.join(r, 'demo.ses'), 'w').write('x'); print('1 unrouted and 0 violations' if bad == 'unrouted' else '0 unrouted and 0 violations')
+if st == 'finish':
+    print('SES import True')
+    open(os.path.join(h, 'demo.kicad_pcb'), 'w').write('(kicad_pcb (segment (start 0 0) (end 3 4) (width %%s) (layer "F.Cu") (net "/A")))' %% widths[max(n, 1) - 1])
+"""
+def routing(title, widths, bad, steps, want_rc, want_text, want_log):
+    t, p = project(); pro = json.load(open(p + '/demo.kicad_pro')); pro['board']['design_settings']['rules'] = {'min_track_width': 0.25}
+    pro['net_settings'] = {'classes': [{'name': 'Default', 'track_width': 0.35}]}; json.dump(pro, open(p + '/demo.kicad_pro', 'w'))
+    open(p + '/gen/board.py', 'w').write(BOARD % (widths, bad))
+    rc, o = run(t, p, *steps); log = open(p + '/log.txt').read().split(); shutil.rmtree(t)
+    check(title, (rc == 0) == want_rc and want_text in o and log == want_log, (rc, log, o[-900:]))
+L3 = ['dsn', 'route', 'finish']
+routing('good routing first time: routed once', [.35], '', L3, True, '== done', L3)
+routing('thin twice, then good: routed three times, and says so', [.21, .175, .262], '', L3, True, 'ROUTED 3 TIMES: 2 stopped', L3 * 3)
+routing('thin every time: stops after five', [.21] * 9, '', L3, False, 'ROUTED 5 TIMES, thin tracks every time', L3 * 5)
+routing('finish by itself never routes again', [.21, .35], '', ['finish'], False, 'TRACKS BELOW THE BOARD MINIMUM', ['finish'])
+routing('unfinished routing is not tried again', [.35], 'unrouted', L3, False, 'Freerouting left work', ['dsn', 'route'])
+routing('a failure during the second routing stops at once', [.21, .35], 'route', L3, False, 'route failed', L3 + ['dsn', 'route'])
 print('\n%s' % ('ALL GATES HOLD' if not fails else '%d WRONG' % fails)); sys.exit(bool(fails))

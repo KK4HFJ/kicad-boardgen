@@ -8,7 +8,7 @@ Steps (default: all, in order) - stops at the first failure:
   sim      gen/simtest.py (logic simulation), if present: must exit 0
   dsn      gen/board.py dsn (KiCad python): place + texts + DSN (outline checked first)
   route    Freerouting headless
-  finish   import SES, pours, fill
+  finish   import SES, pours, fill; tracks below the board minimum: dsn, route and finish again, up to 5 routings
   drc      kicad-cli DRC with --schematic-parity, all severities plus ignored checks: must be 0 / 0 / 0, or waived
   clearance  tools/body_clearance.py: no overlaps, overhangs, misplaced or unmeasured 3D bodies, or waived
   signoff  gen/signoff.json: part status looked up, own footprints checked against the datasheet
@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from boardgen import kicadpaths, netcheck, gates
 from boardgen.gates import Gate, kicad
 
+ROUTINGS = 5      # most times to route one board when tracks come out below the minimum
 CHECKS = ['erc', 'netcheck', 'sim', 'drc', 'clearance', 'signoff']
 
 def sh(cmd, **kw):
@@ -31,6 +32,24 @@ def sh(cmd, **kw):
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path); m = importlib.util.module_from_spec(spec)
     sys.path.insert(0, os.path.dirname(path)); spec.loader.exec_module(m); return m
+
+class ThinTracks(Gate): pass
+
+def layout(st, proj, name, kpy):
+    """One of dsn, route, finish."""
+    pcb = os.path.join(proj, name + '.kicad_pcb'); r = lambda e: os.path.join(proj, 'route', name + e)
+    for old in {'dsn': [r('.dsn')], 'route': [r('.ses')]}.get(st, []):
+        if os.path.exists(old): os.remove(old)      # never route or import last time's file
+    rc, o = sh([kpy, os.path.join(proj, 'gen', 'board.py'), st], cwd=proj); print(o)
+    if rc: raise Gate(st + ' failed')
+    made = {'dsn': r('.dsn'), 'route': r('.ses'), 'finish': pcb}[st]
+    if not os.path.exists(made): raise Gate('%s wrote no %s' % (st, os.path.basename(made)))
+    if st == 'route' and not re.search(r'(?<!\d)0 unrouted and 0 violations', o): raise Gate('Freerouting left work: route/freerouting.log')
+    if st == 'finish':
+        if 'SES import True' not in o: raise Gate('the routed tracks were not imported')
+        thin, narrow = gates.track_widths(proj, name)
+        for l in narrow: print('NARROWED BY FREEROUTING  ' + l)
+        if thin: raise ThinTracks('TRACKS BELOW THE BOARD MINIMUM:\n  ' + '\n  '.join(thin))
 
 def main():
     proj = os.path.abspath(sys.argv[1]); name = os.path.basename(proj)
@@ -74,19 +93,19 @@ def main():
             else: print('NO SIMULATION: this project has no gen/simtest.py, so nothing has tested that the circuit does its job')
             gates.record(proj, 'sim', net)
         elif st in ('dsn', 'route', 'finish'):
-            r = lambda e: os.path.join(proj, 'route', name + e)
-            for old in {'dsn': [r('.dsn')], 'route': [r('.ses')]}.get(st, []):
-                if os.path.exists(old): os.remove(old)      # never route or import last time's file
-            rc, o = sh([kpy, g('board.py'), st], cwd=proj); print(o)
-            if rc: raise Gate(st + ' failed')
-            made = {'dsn': r('.dsn'), 'route': r('.ses'), 'finish': pcb}[st]
-            if not os.path.exists(made): raise Gate('%s wrote no %s' % (st, os.path.basename(made)))
-            if st == 'finish' and 'SES import True' not in o: raise Gate('the routed tracks were not imported')
-            if st == 'finish':
-                thin, narrow = gates.track_widths(proj, name)
-                for l in narrow: print('NARROWED BY FREEROUTING  ' + l)
-                if thin: raise Gate('TRACKS BELOW THE BOARD MINIMUM: run dsn, route and finish again\n  ' + '\n  '.join(thin))
-            if st == 'route' and not re.search(r'(?<!\d)0 unrouted and 0 violations', o): raise Gate('Freerouting left work: route/freerouting.log')
+            # Freerouting gives a different routing each time, and some have thin tracks. Route again for that and nothing
+            # else, and only if this run was asked to do all three steps.
+            again = st == 'finish' and {'dsn', 'route'} <= set(steps[:steps.index(st)])
+            for n in range(1, ROUTINGS + 1):
+                try:
+                    layout(st, proj, name, kpy)
+                    if n > 1: print('ROUTED %d TIMES: %d stopped on thin tracks' % (n, n - 1))
+                    break
+                except ThinTracks as e:
+                    if not again: raise
+                    if n == ROUTINGS: raise Gate('%s\nROUTED %d TIMES, thin tracks every time: change the placement or the board size' % (e, n))
+                    print('%s\nROUTING AGAIN (%d of %d)' % (e, n + 1, ROUTINGS))
+                    layout('dsn', proj, name, kpy); layout('route', proj, name, kpy)
         elif st == 'drc':
             rep = os.path.join(proj, 'drc.json')
             with tempfile.TemporaryDirectory() as t:
