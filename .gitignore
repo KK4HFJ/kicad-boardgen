@@ -11,6 +11,8 @@ __pycache__/
 */erc.json
 */erc.rpt
 */drc.json
+*/*.OLD
+*.REJECTED
 */fp-info-cache
 */cmt.kicad_sym
 */cmt.pretty/

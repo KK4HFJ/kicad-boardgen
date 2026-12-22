@@ -13,6 +13,10 @@ model's scale/rotate/offset and the footprint's position/rotation, and reports:
 Limits: bodies are treated as their XY bounding boxes (conservative for rotated or odd shapes);
 a .wrl model is read from a same-named .step beside it when there is one (as kicad-cli --subst-models does);
 other models in formats other than STEP are skipped and listed.
+
+Exit code 1 if anything overlaps, hangs over the edge, could not be measured, or sits wrong: legs that miss the
+footprint's holes, a body floating above the board, or one entirely below it. Mounting holes need no model. boardgen's
+`clearance` step runs this and accepts a finding only with a waiver.
 """
 import itertools
 import math
@@ -152,6 +156,33 @@ def edge_clearance(box, segs):
     return -max((min(point_seg_dist(p, a, b) for a, b in segs) for p in outside), default=0.0)
 
 
+def holes(blk):
+    """Drilled pads as (name, plated, x, y, rotation, half width, half height), in the footprint's own frame."""
+    out = []
+    frot = re.search(r'\n\t\t\(at ([^)]*)\)', blk).group(1).split(); frot = float(frot[2]) if len(frot) > 2 else 0.0
+    for _, p in blocks(blk, 'pad'):
+        d = re.search(r'\(drill\s+(oval\s+)?([\d.]+)(?:\s+([\d.]+))?', p)
+        if not d: continue
+        at = list(map(float, re.search(r'\(at ([^)]*)\)', p).group(1).split()))
+        o = re.search(r'\(drill[^()]*\(offset ([-\d.]+) ([-\d.]+)\)', p); ox, oy = map(float, o.groups()) if o else (0.0, 0.0)
+        w = float(d.group(2)); h = float(d.group(3) or w); rot = (at[2] if len(at) > 2 else 0.0) - frot      # pad angles in the file include the footprint's
+        out.append((re.match(r'\(pad "([^"]*)"', p).group(1), 'np_thru_hole' not in p, at[0], at[1], rot, w / 2, h / 2))
+    return out
+
+
+def leg_problems(blk, pts, tol=0.15, deep=-0.3):
+    """The model's legs (anything more than 0.3 mm below the surface) against the drilled holes. A converted model with a
+    wrong offset, or a footprint with the wrong pitch, shows up here even when the body looks right."""
+    hs, legs = holes(blk), [(x, y) for x, y, z in pts if z < deep]
+    def hit(h, q):
+        a = math.radians(h[4]); dx, dy = q[0] - h[2], q[1] - h[3]
+        u, v = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+        return abs(u) <= h[5] + tol and abs(v) <= h[6] + tol
+    empty = sorted({h[0] for h in hs if h[1] and not any(hit(h, q) for q in legs)})
+    stray = [q for q in legs if not any(hit(h, q) for h in hs)]
+    return empty, stray
+
+
 def step_vertices(path):
     t = open(path, encoding='latin-1').read()
     cp = {m.group(1): tuple(map(float, m.group(2, 3, 4))) for m in re.finditer(
@@ -164,7 +195,7 @@ def main(board):
     proj = os.path.dirname(os.path.abspath(board))
     text = open(board, encoding='utf-8').read()
     footprints = [(s, b) for s, b in blocks(text, 'footprint') if text[s - 2:s] == '\n\t']
-    parts, skipped = {}, []
+    parts, skipped, sides, legs = {}, [], {}, []
     for _, blk in footprints:
         ref = re.search(r'\(property "Reference" "([^"]+)"', blk).group(1)
         at = list(map(float, re.search(r'\n\t\t\(at ([^)]*)\)', blk).group(1).split()))
@@ -172,7 +203,7 @@ def main(board):
         mm = re.search(r'\(model "([^"]+)"\s*\(offset\s*\(xyz ([^)]*)\)\s*\)\s*\(scale\s*\(xyz ([^)]*)\)\s*\)'
                        r'\s*\(rotate\s*\(xyz ([^)]*)\)', blk, re.S)
         if not mm:
-            skipped.append((ref, 'no model'))
+            if not re.match(r'\(footprint "(MountingHole|Fiducial|TestPoint)', blk): skipped.append((ref, 'no model'))
             continue
         path = os.path.normpath(mm.group(1).replace('${KICAD10_3DMODEL_DIR}', KDIR).replace('${KIPRJMOD}', proj))
         if path.lower().endswith('.wrl'):            # like kicad-cli --subst-models: a same-named STEP stands in
@@ -187,15 +218,22 @@ def main(board):
         sc = list(map(float, mm.group(3).split()))
         rot = [math.radians(-float(v)) for v in mm.group(4).split()]
         pts, unit = step_vertices(path)
-        out = []
+        out, local = [], []
         for x, y, z in pts:
             x, y, z = x * sc[0], y * sc[1], z * sc[2]
             c, s = math.cos(rot[0]), math.sin(rot[0]); y, z = y * c - z * s, y * s + z * c
             c, s = math.cos(rot[1]), math.sin(rot[1]); x, z = x * c + z * s, -x * s + z * c
             c, s = math.cos(rot[2]), math.sin(rot[2]); x, y = x * c - y * s, x * s + y * c
             x, y, z = x + off[0], -(y + off[1]), z + off[2]          # model y is up, board y is down
+            local.append((x, y, z))
             X, Y = fp_transform(x, y, fx, fy, frot)
             out.append((X, Y, z))
+        if not out:
+            skipped.append((ref, 'no geometry in ' + path)); continue
+        empty, stray = leg_problems(blk, local)
+        if empty: legs.append(('legs', f"{ref} has no leg in hole {', '.join(empty[:6])}: check the model offset and the footprint"))
+        elif stray: legs.append(('legs', f'{ref} has a leg outside its holes at ({stray[0][0]:.2f}, {stray[0][1]:.2f}): check the model offset and the footprint'))
+        sides[ref] = 'B' if re.search(r'\n\t\t\(layer "B\.Cu"\)', blk) else 'F'
         xs, ys, zs = zip(*out)
         parts[ref] = dict(x0=min(xs), x1=max(xs), y0=min(ys), y1=max(ys), z0=min(zs), z1=max(zs), n=len(pts), unit=unit)
 
@@ -215,19 +253,31 @@ def main(board):
         dx = max(b['x0'] - a['x1'], a['x0'] - b['x1']); dy = max(b['y0'] - a['y1'], a['y0'] - b['y1'])
         return max(dx, dy) if dx < 0 and dy < 0 else math.hypot(max(dx, 0), max(dy, 0))
     print("\nBody-to-body clearance (XY bounding boxes; negative = overlap):")
+    found = list(legs)
     for g, a, b in sorted((gap(parts[a], parts[b]), a, b) for a, b in itertools.combinations(sorted(parts), 2)):
         print(f"  {a}-{b}: {g:6.2f} mm")
+        if g < -0.01 and sides[a] == sides[b]: found.append(('overlap', f'{a} and {b} by {-g:.2f} mm'))
 
     if segs:
         print("\nBody to board edge (positive = inside by; negative = overhangs by):")
         for r, p in sorted(parts.items()):
             c = edge_clearance((p['x0'], p['y0'], p['x1'], p['y1']), segs)
             print(f"  {r:5} {c:6.2f} mm{'   OVERHANG' if c < 0 else ''}")
+            if c < -0.01: found.append(('overhang', f'{r} by {-c:.2f} mm'))
+    else:
+        found.append(('outline', 'no board outline on Edge.Cuts'))
+    for r, p in sorted(parts.items()):                # heights are in the footprint's own frame, so they hold on both sides
+        if p['z0'] > 0.3: found.append(('floating', f"{r} starts {p['z0']:.2f} mm above the board: check the model offset"))
+        if p['z1'] < 0.3: found.append(('below', f"{r} is entirely below the surface: check the model rotation"))
     for ref, why in skipped:
         print(f"Skipped {ref}: {why}")
+        found.append(('unmeasured', f'{ref}: {why}'))
+    return found
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    main(sys.argv[1])
+    problems = main(sys.argv[1])
+    for kind, text in problems: print(f'FOUND {kind}: {text}')
+    sys.exit(1 if problems else 0)

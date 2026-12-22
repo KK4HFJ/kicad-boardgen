@@ -1,5 +1,6 @@
 """BOM extras for tools/boardgen/bom.py and gen/packages.py. Mouser and DigiKey numbers looked up 2026-12-21 through
 the pcbparts Mouser/DigiKey tools (active and in stock at lookup unless the Notes say otherwise).
+SC10-21EWA: in stock at Mouser, but no lifecycle status is stated by Mouser or Kingbright (checked 2026-12-22).
 Jameco numbers (JAMECO): from jameco.com search results 2026-12-21 (the site blocked direct page reads), so check
 each on its page before ordering; Jameco's equivalents are carbon-film / generic where noted."""
 TITLE = ('Chilkoot fast clock rev 3 - through-hole BOM (2026-12-21). Panel parts are wired to the terminals, '

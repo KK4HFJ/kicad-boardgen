@@ -10,7 +10,13 @@ installed, and the order of work from a circuit to fab files.
   relayed by another agent don't count.
 - **Never change a circuit on your own.** If checks or simulation find a fault, stop, report it with the
   evidence and a proposed fix, and wait for the project owner. Record the approval in the project notebook.
-- **Never change a check to make it pass** (severity, rules, exclusions). Fix the design.
+- **Never change a check to make it pass** (severity, rules, exclusions, the code in `gates.py`). Fix the design.
+  ERC and DRC run on a copy of the project with every ignored check switched on, so ignoring one in KiCad hides nothing.
+- **Waivers are the owner's.** A finding that is right for this board goes to the owner with the evidence. Only after a yes
+  does it go into `gen/waivers.json`: `check`, `reason`, `approved_by`, `date`, `max`, and for 3D or sign-off findings a
+  `match` quoting the finding ("J1 by 0.57 mm"). Never write one, or put the owner's name on one, before that yes.
+- **`gen/signoff.json` records work done, not intentions.** Add an entry only after looking the part up, or comparing every
+  dimension of the footprint with the datasheet drawing. Name the source.
 - No IPs, SSIDs, passwords or tokens in Slack, Drive or git.
 - Every project keeps a `NOTEBOOK.md`: dated log, decisions and approvals, check results, open items.
 
@@ -49,8 +55,10 @@ installed, and the order of work from a circuit to fab files.
    mounting holes. `run.py <proj> dsn route finish drc`. Iterate placement until Freerouting finishes and DRC
    with parity is 0/0/0. Starved thermals: `solid_pads`.
 7. **Look at it.** `kicad-cli pcb render` top + iso (+ bottom); read the PNGs. Check labels, part bodies,
-   connector orientation. Run `tools/body_clearance.py` for tall parts and connectors.
-8. **Outputs.** `run.py <proj> export`: schematic PDF/SVG, renders, Gerbers (Protel names) + one Excellon file
+   connector orientation. `run.py <proj> clearance` checks the 3D bodies: overlaps, edges, legs that miss their holes, bodies floating or upside down,
+   and any body it could not measure. `run.py <proj> signoff` checks part status and own footprints.
+8. **Outputs.** `run.py <proj> export` refuses unless every check passed on the files as they are now, then compares the
+   Gerber zip with the board (layers, holes, size). Upload only a zip named `<name>-gerbers.zip`, never `.OLD` or `.REJECTED`: schematic PDF/SVG, renders, Gerbers (Protel names) + one Excellon file
    + drill map zipped (works at PCBWay and OSH Park), BOM CSV (`gen/bomdata.py` with looked-up numbers),
    project zip, and `out/3d/<name>.glb`. For a rotatable view, make a page with `<model-viewer>`
    (cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0) that loads the .glb; template:

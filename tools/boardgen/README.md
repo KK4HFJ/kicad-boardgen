@@ -16,6 +16,8 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
 | `pcbgen.py` | **KiCad's Python** | `place` (fresh board from the netlist, outline with 3-point arcs, edge connectors, refdes), `dsn` (+ silkscreen texts and `silk_shapes` (line/arc/dot/circle, e.g. a centre-positive symbol), outline check, `edge_keepout` strips, Specctra export), `route` (Freerouting headless), `finish` (SES import, GND pours, solid pads, fill) |
 | `logicsim.py` | system Python | logic-level simulation of CD4000 boards on the exported netlist (40192, 4511, quad gates, inverters, diode-OR, 7-segment read-back) |
 | `bom.py` | system Python | grouped through-hole BOM CSV with manufacturer and distributor numbers, panel parts included |
+| `gates.py` | system Python | what makes a check count: old reports deleted first, ignored checks on, waivers, sign-offs, results tied to the files checked, Gerber zip compared with the board |
+| `tests/test_gates.py` | system Python | past mistakes put back one at a time; no KiCad needed |
 | `run.py` | system Python | the whole pipeline, stopping at the first failure |
 
 ## A project using it
@@ -27,6 +29,8 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
   gen/parts.py                  optional: project symbols/footprints/3D from datasheets (fpgen, derive_symbol)
   gen/design.py                 D = schgen.Design(...); D.part(...); D.block(...); D.note(...); D.write(HERE)
   gen/simtest.py                optional: logicsim harness, exits 1 on any failure
+  gen/signoff.json              part status lookups and datasheet checks of own footprints
+  gen/waivers.json              findings the owner accepted, if any
   gen/board.py                  CFG dict + pcbgen.main(CFG, sys.argv[1])
   gen/bomdata.py                EXTRA {(value, footprint-or-''): {...}} and TITLE for the BOM
 ```

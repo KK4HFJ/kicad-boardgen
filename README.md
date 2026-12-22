@@ -7,7 +7,8 @@ design.py -> schematic -> ERC -> netlist check -> logic simulation -> placement 
           -> GND pours -> DRC with schematic parity -> PDF/SVG, 3D renders, Gerbers + drill zip, BOM, project zip
 ```
 
-The pipeline stops at the first failed check. A failure is fixed in the design, never by loosening the check.
+The pipeline stops at the first failed check, and at any check that did not run. A failure is fixed in the design, never by
+loosening the check. `python tools/boardgen/tests/test_gates.py` puts back past mistakes one at a time and proves each is stopped.
 
 - **Package:** [`tools/boardgen/`](tools/boardgen/README.md). What each module does, and the KiCad 10 problems it works around.
 - **For AI agents:** [`AGENTS.md`](AGENTS.md). The tools and the step-by-step process from a circuit to fab files.

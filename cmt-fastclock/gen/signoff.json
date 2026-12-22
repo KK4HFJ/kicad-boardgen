@@ -1,0 +1,131 @@
+{
+ "parts": {
+  "1715721": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "1715734": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "1N4148": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "C322C102J5G5TA": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "C322C103K5R5TA": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "C322C104K5R5TA": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "CD40106BE": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "CD40192BE": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "CD4081BE": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "CD4511BE": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "ESK106M025AC3AA": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-100K": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-10K": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-1K": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-1K5": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-1M": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MFR-25FBF52-62K": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "MKS2C031001A00KSSD": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "NE555P": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "PJ-063AH": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "SC10-21EWA": {
+   "status": "not stated",
+   "source": "Looked up 2026-12-22: Mouser (604-SC10-21EWA) lists it with 267 in stock but states no lifecycle; the Kingbright USA product page and the datasheet (V.2A) state none; DigiKey had no exact match",
+   "date": "2026-12-22"
+  },
+  "UVZ1H101MPD": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  },
+  "WP7113ID": {
+   "status": "active",
+   "source": "Mouser/DigiKey through pcbparts, recorded in gen/bomdata.py (\"active and in stock at lookup\")",
+   "date": "2026-12-21"
+  }
+ },
+ "footprints": {
+  "cmt:Kingbright_SC10-21": {
+   "checked_against": "Kingbright DSAM9670 V.2A, page 1 drawing (NOTEBOOK.md, 2026-12-21)",
+   "by": "Claude Code",
+   "date": "2026-12-21"
+  },
+  "cmt:BarrelJack_CUI_PJ-063AH_Horizontal_Edge": {
+   "checked_against": "Same Sky PJ-063AH datasheet dated 09/30/2025, page 2, Recommended PCB Layout: slots 3.00x1.00, 2.30x1.00 and 2x 1.00x2.50, post hole 1.60, 9.00 between MS slots, 12.00 / 6.00 / 5.00 / 3.00 from the front face, body 10.00 x 13.00, terminal 1 = centre pin. All match. The drawing gives no copper pad sizes",
+   "by": "Claude Code",
+   "date": "2026-12-22"
+  }
+ }
+}

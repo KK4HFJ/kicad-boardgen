@@ -154,6 +154,7 @@ def silk_shape(cfg, b, sh):
 def outline_ok(cfg):
     """kicad-cli DRC never opens a dialog; use it to catch a malformed outline before the DSN export."""
     out = os.path.join(cfg['dir'], 'route', 'outline-check.json')
+    if os.path.exists(out): os.remove(out)     # if KiCad fails, stop on the missing file instead of reading last time's
     subprocess.run([kicadpaths.KICAD_CLI, 'pcb', 'drc', '--format', 'json', '-o', out, brd_path(cfg)], capture_output=True)
     d = json.load(open(out))
     bad = [v for v in d['violations'] if 'outline' in v['type'] or 'edge' in v['description'].lower() and 'malformed' in v['description'].lower()]
@@ -226,6 +227,7 @@ def starved_pads(cfg):
     """Pads DRC reports as starved_thermal (route-dependent: Freerouting isn't deterministic)."""
     import re
     out = os.path.join(cfg['dir'], 'route', 'thermal-check.json')
+    if os.path.exists(out): os.remove(out)     # if KiCad fails, stop on the missing file instead of reading last time's
     subprocess.run([kicadpaths.KICAD_CLI, 'pcb', 'drc', '--format', 'json', '-o', out, brd_path(cfg)], capture_output=True)
     pads = set()
     for v in json.load(open(out))['violations']:

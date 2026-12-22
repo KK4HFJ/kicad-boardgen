@@ -1,0 +1,18 @@
+[
+ {
+  "check": "erc:footprint_filter",
+  "match": "Symbol RV1 [R_Potentiometer]",
+  "reason": "RV1 is the panel potentiometer, wired to J6 and not on the board, so it has no footprint",
+  "approved_by": "Steve",
+  "date": "2026-12-22",
+  "max": 1
+ },
+ {
+  "check": "signoff:part",
+  "match": "SC10-21EWA (DS1 DS2 DS3 DS4): lifecycle status is 'not stated'",
+  "reason": "Mouser stocks it (267 on 2026-12-21) but neither Mouser nor Kingbright states a lifecycle status; accepted for this build",
+  "approved_by": "Steve",
+  "date": "2026-12-22",
+  "max": 1
+ }
+]
