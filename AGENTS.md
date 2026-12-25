@@ -16,7 +16,9 @@ installed, and the order of work from a circuit to fab files.
   does it go into `gen/waivers.json`: `check`, `reason`, `approved_by`, `date`, `max`, and for 3D or sign-off findings a
   `match` quoting the finding ("J1 by 0.57 mm"). Never write one, or put the owner's name on one, before that yes.
 - **`gen/signoff.json` records work done, not intentions.** Add an entry only after looking the part up, or comparing every
-  dimension of the footprint with the datasheet drawing. Name the source.
+  dimension of the footprint with the datasheet drawing. Name the source. A project without a simulation also needs a `circuit`
+  entry: what the circuit must `do` at power-up, reset and each input (key `does`), what that was `checked_against`, `by`,
+  `date`, and the `circuit` number that `signoff` prints. Change the circuit and the check has to be done again.
 - No IPs, SSIDs, passwords or tokens in Slack, Drive or git.
 - Every project keeps a `NOTEBOOK.md`: dated log, decisions and approvals, check results, open items.
 
@@ -54,10 +56,10 @@ installed, and the order of work from a circuit to fab files.
 6. **Board.** `gen/board.py`: size, placement dict, edge connectors with silkscreen labels, title texts,
    mounting holes. `run.py <proj> dsn route finish drc`. Iterate placement until Freerouting finishes and DRC
    with parity is 0/0/0. Starved thermals: `solid_pads`.
-   Tracks below the board minimum make `run.py` route again, up to 5 routings; if they all fail, change the placement, not the minimum.
+   Tracks below the board minimum make `run.py` route again, up to 5 routings; if they all fail, run it once more. If that fails too, change the placement, never the minimum.
 7. **Look at it.** `kicad-cli pcb render` top + iso (+ bottom); read the PNGs. Check labels, part bodies,
    connector orientation. `run.py <proj> clearance` checks the 3D bodies: overlaps, edges, legs that miss their holes, bodies floating or upside down,
-   and any body it could not measure. `run.py <proj> signoff` checks part status and own footprints.
+   and any body it could not measure. `run.py <proj> signoff` checks part status, own footprints and, without a simulation, the circuit check.
 8. **Outputs.** `run.py <proj> export` refuses unless every check passed on the files as they are now, then compares the
    Gerber zip with the board (layers, holes, size). Upload only a zip named `<name>-gerbers.zip`, never `.OLD` or `.REJECTED`: schematic PDF/SVG, renders, Gerbers (Protel names) + one Excellon file
    + drill map zipped (works at PCBWay and OSH Park), BOM CSV (`gen/bomdata.py` with looked-up numbers),

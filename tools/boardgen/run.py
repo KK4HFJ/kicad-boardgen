@@ -11,7 +11,7 @@ Steps (default: all, in order) - stops at the first failure:
   finish   import SES, pours, fill; tracks below the board minimum: dsn, route and finish again, up to 5 routings
   drc      kicad-cli DRC with --schematic-parity, all severities plus ignored checks: must be 0 / 0 / 0, or waived
   clearance  tools/body_clearance.py: no overlaps, overhangs, misplaced or unmeasured 3D bodies, or waived
-  signoff  gen/signoff.json: part status looked up, own footprints checked against the datasheet
+  signoff  gen/signoff.json: part status looked up, own footprints checked against the datasheet, and the circuit checked if there is no simulation
   export   schematic PDF+SVG, 3D renders, GLB 3D model, Gerbers + Excellon + map and the fab zip, BOM (gen/bomdata.py), project zip.
            Refuses unless every check above passed on the current files, then compares the Gerber zip with the board
 Waivers live in gen/waivers.json and need the project owner's approval (see gates.py).
@@ -90,8 +90,8 @@ def main():
             if os.path.exists(g('simtest.py')):
                 rc, o = sh([sys.executable, g('simtest.py')], cwd=proj); print(o)
                 if rc: raise Gate('simulation failed')
-            else: print('NO SIMULATION: this project has no gen/simtest.py, so nothing has tested that the circuit does its job')
-            gates.record(proj, 'sim', net)
+            else: print('NO SIMULATION: this project has no gen/simtest.py, so export will need a written check of the circuit in gen/signoff.json')
+            gates.record(proj, 'sim', net, g('simtest.py'))
         elif st in ('dsn', 'route', 'finish'):
             # Freerouting gives a different routing each time, and some have thin tracks. Route again for that and nothing
             # else, and only if this run was asked to do all three steps.
@@ -103,7 +103,7 @@ def main():
                     break
                 except ThinTracks as e:
                     if not again: raise
-                    if n == ROUTINGS: raise Gate('%s\nROUTED %d TIMES, thin tracks every time: change the placement or the board size' % (e, n))
+                    if n == ROUTINGS: raise Gate('%s\nROUTED %d TIMES, thin tracks every time: run it once more; if it fails again, change the placement or the board size' % (e, n))
                     print('%s\nROUTING AGAIN (%d of %d)' % (e, n + 1, ROUTINGS))
                     layout('dsn', proj, name, kpy); layout('route', proj, name, kpy)
         elif st == 'drc':
@@ -122,8 +122,8 @@ def main():
             if gates.waived(proj, bc.main(pcb), 'clearance:'): raise Gate('3D bodies: see above')
             gates.record(proj, 'clearance', pcb)
         elif st == 'signoff':
-            if gates.waived(proj, gates.signoff(proj, net, extra()), 'signoff:'): raise Gate('parts and footprints need signing off in gen/signoff.json')
-            gates.record(proj, 'signoff', net, g('signoff.json'), g('bomdata.py'))
+            if gates.waived(proj, gates.signoff(proj, net, extra()), 'signoff:'): raise Gate('needs signing off in gen/signoff.json: see the findings above')
+            gates.record(proj, 'signoff', net, g('signoff.json'), g('bomdata.py'), g('simtest.py'))
         elif st == 'export':
             gates.need(proj, CHECKS)
             export(proj, name, sch, pcb, net, out, cli)

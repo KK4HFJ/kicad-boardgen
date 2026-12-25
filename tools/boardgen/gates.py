@@ -117,8 +117,31 @@ def need(proj, steps):
 
 
 # ---------------- parts and footprints ----------------
+def circuit_id(netlist):
+    """Short fingerprint of the circuit itself: parts, values and which pins share a net. Dates, net names and footprints
+    don't count, so only a real circuit change alters it."""
+    root = parse(open(netlist, encoding='utf-8').read())[0]
+    parts = sorted((str(find1(c, 'ref')[1]), str(find1(c, 'value')[1])) for c in find(find1(root, 'components'), 'comp'))
+    nets = sorted(sorted('%s.%s' % (find1(n, 'ref')[1], find1(n, 'pin')[1]) for n in find(net, 'node')) for net in find(find1(root, 'nets'), 'net'))
+    return hashlib.sha256(json.dumps([parts, nets]).encode()).hexdigest()[:12]
+
+def circuit(proj, netlist, so):
+    """A project without gen/simtest.py needs a written check of what the circuit does, made on this circuit."""
+    if os.path.exists(os.path.join(proj, 'gen', 'simtest.py')): return []
+    now, c = circuit_id(netlist), so.get('circuit') or {}
+    lack = [k for k in ('does', 'checked_against', 'by', 'date') if not c.get(k)]
+    try: datetime.date.fromisoformat(c.get('date') or '2000-01-01')
+    except ValueError: lack.append('a date as YYYY-MM-DD')
+    if not c: why = 'no simulation and no written check of what the circuit does'
+    elif lack: why = 'the written check has no ' + ', '.join(lack)
+    elif c.get('circuit') != now: why = 'the circuit has changed since it was checked (or the check has no circuit number)'
+    else: return []
+    return [('circuit', why + '. This circuit is ' + now)]
+
 def signoff(proj, netlist, extra):
-    """gen/signoff.json: {"parts": {mpn: {status, source, date}}, "footprints": {"lib:name": {checked_against, by, date}}}.
+    """gen/signoff.json: {"parts": {mpn: {status, source, date}}, "footprints": {"lib:name": {checked_against, by, date}},
+    "circuit": {does, checked_against, by, date, circuit}}. The last is for a project without a simulation: what the circuit must
+    do at power-up, reset and each input, and what that was checked against.
     Every part on the board needs an MPN with a recent lifecycle status. Every footprint that is not from KiCad's own
     library (drawn, converted or edited) needs a check of all its dimensions against the datasheet drawing."""
     f = os.path.join(proj, 'gen', 'signoff.json')
@@ -133,7 +156,7 @@ def signoff(proj, netlist, extra):
         flds = {find1(x, 'name')[1]: (x[2] if len(x) > 2 else '') for x in find(find1(c, 'fields') or [], 'field')}
         e = extra.get((value, fp)) or extra.get((value, '')) or {}
         parts.setdefault(e.get('MPN') or flds.get('MPN') or 'NO MPN: ' + value, []).append(ref)
-    bad, today = [], datetime.date.today()
+    bad, today = circuit(proj, netlist, so), datetime.date.today()
     def age(x):
         try: return (today - datetime.date.fromisoformat(x.get('date', ''))).days
         except ValueError: return None

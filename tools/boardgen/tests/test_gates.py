@@ -94,6 +94,20 @@ case('Gerbers missing the top mask', 'top mask: expected one', FAKE='nomask')
 case('a via on the board that is not in the drill file', 'holes, the board has', lambda p: edit(p, 'demo.kicad_pcb', '\t(via\n', '\t(via\n\t\t(at 5 5)\n\t\t(net 1)\n\t)\n\t(via\n'))
 case('board outline 1 mm longer than the Gerbers', 'the board is', lambda p: edit(p, 'demo.kicad_pcb', '(end 20 0)', '(end 21 0)'))
 case('netlist differs from the design', 'netlist does not match', lambda p: edit(p, 'gen/net.txt', '/VBUS', '/GND'))
+LEDCHECK = {'does': 'R1 feeds J1', 'checked_against': 'USB-C spec', 'by': 'test', 'date': '2026-12-22'}
+def nosim(p, **k):
+    os.remove(p + '/gen/simtest.py')
+    if k: sign(lambda s: s.update(circuit={x: y for x, y in {**LEDCHECK, 'circuit': gates.circuit_id(p + '/gen/net.txt'), **k}.items() if y}))(p)
+from boardgen import gates
+case('LED board, as it happened: ERC passes, nothing checked the circuit', 'signoff:circuit: no simulation and no written check', nosim)
+case('no simulation, but a written check of this circuit', None, lambda p: nosim(p, by='test'))
+case('a circuit check that does not say what it was checked against', 'has no checked_against', lambda p: nosim(p, checked_against=''))
+case('a circuit check without its circuit number', 'circuit has changed since', lambda p: nosim(p, circuit=''))
+def rewire(p): nosim(p, by='test'); edit(p, 'gen/net.txt', '(value "1k")', '(value "5.1k")')
+case('a part value changed after the circuit was checked', 'circuit has changed since', rewire)
+def redate(p): nosim(p, by='test'); edit(p, 'gen/net.txt', '(export (version "E")', '(export (version "E") (design (date "2027-01-01"))')
+case('a new export date alone does not void the circuit check', None, redate)
+case('simulation removed after the checks, then exported', 'sim passed on older files', lambda p: os.remove(p + '/gen/simtest.py'), first=ALL, steps=('export',))
 case('simulation fails', 'simulation failed', lambda p: open(p + '/gen/simtest.py', 'w').write('raise SystemExit(1)'))
 
 def check(title, good, info=''):
@@ -138,6 +152,7 @@ L3 = ['dsn', 'route', 'finish']
 routing('good routing first time: routed once', [.35], '', L3, True, '== done', L3)
 routing('thin twice, then good: routed three times, and says so', [.21, .175, .262], '', L3, True, 'ROUTED 3 TIMES: 2 stopped', L3 * 3)
 routing('thin every time: stops after five', [.21] * 9, '', L3, False, 'ROUTED 5 TIMES, thin tracks every time', L3 * 5)
+routing('thin every time: says to run it once more first', [.21] * 9, '', L3, False, 'run it once more; if it fails again', L3 * 5)
 routing('finish by itself never routes again', [.21, .35], '', ['finish'], False, 'TRACKS BELOW THE BOARD MINIMUM', ['finish'])
 routing('unfinished routing is not tried again', [.35], 'unrouted', L3, False, 'Freerouting left work', ['dsn', 'route'])
 routing('a failure during the second routing stops at once', [.21, .35], 'route', L3, False, 'route failed', L3 + ['dsn', 'route'])

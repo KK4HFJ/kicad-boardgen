@@ -29,7 +29,7 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
   gen/parts.py                  optional: project symbols/footprints/3D from datasheets (fpgen, derive_symbol)
   gen/design.py                 D = schgen.Design(...); D.part(...); D.block(...); D.note(...); D.write(HERE)
   gen/simtest.py                optional: logicsim harness, exits 1 on any failure
-  gen/signoff.json              part status lookups and datasheet checks of own footprints
+  gen/signoff.json              part status lookups, datasheet checks of own footprints, and the circuit check if there is no simulation
   gen/waivers.json              findings the owner accepted, if any
   gen/board.py                  CFG dict + pcbgen.main(CFG, sys.argv[1])
   gen/bomdata.py                EXTRA {(value, footprint-or-''): {...}} and TITLE for the BOM
