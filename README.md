@@ -23,7 +23,7 @@ loosening the check. `python tools/boardgen/tests/test_gates.py` puts back past 
 - Windows. The paths assume it, and nothing has been tried on Linux or macOS except `test_gates.py`, which also runs on Linux.
 - KiCad 10 (tested with 10.0.8). `kicad-cli` plus KiCad's bundled Python, which provides `pcbnew`.
 - Freerouting 2.5 and Java 25, for autorouting.
-- Python 3.12. The package itself needs nothing outside the standard library. The fast clock's `packages.py` also needs PyMuPDF.
+- Python 3.12. The package itself needs nothing outside the standard library. The fast clock's picture and order-package scripts also need PyMuPDF and Pillow.
 - Paths come from `tools/boardgen/kicadpaths.py`. Defaults are the per-user Windows KiCad install and `~/.kicad-mcp/freerouting.jar`. Override them with `KICAD_DIR` (for example `C:\Program Files\KiCad\10.0`), `FREEROUTING_JAR` and `JAVA`.
 
 ## Setting up the tools
@@ -35,11 +35,26 @@ in claude-kicad-test-led, the first board made this way. This repo adds the scri
 
 ## Quick start
 
+Check that the gates hold. This needs no KiCad:
+
 ```
-python tools/boardgen/tests/test_gates.py              # no KiCad needed
-python tools/boardgen/run.py cmt-fastclock            # every step
-python tools/boardgen/run.py cmt-fastclock sch erc netlist netcheck sim
+python tools/boardgen/tests/test_gates.py
 ```
+
+Draw the fast clock's schematic and check the circuit, without a board layout:
+
+```
+python tools/boardgen/run.py cmt-fastclock parts sch erc netlist netcheck sim
+```
+
+Run every step, from the schematic to the Gerber zip:
+
+```
+python tools/boardgen/run.py cmt-fastclock
+```
+
+Running a check again retires the last Gerber zip on purpose (it gets `.OLD` on the end of its name), because the zip may no
+longer match the files. The next full run makes a new one.
 
 Outputs go to `cmt-fastclock/out/`. Generated files (schematic, board, netlist, outputs) are not tracked here; the pipeline rebuilds them.
 

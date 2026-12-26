@@ -70,13 +70,16 @@ boardgen needs only KiCad, Freerouting and Java. The MCP servers are optional he
    Breadboard pictures with the Fritzing MCP if asked; `cmt-fastclock/fritzing/` splits a board too big for one
    breadboard into two through a link header, proves the split, and routes the jumpers so nothing looks connected
    that isn't. Its schematic views are not good enough to publish; the KiCad schematic is the schematic.
-8b. **Order-ready packages** (when the brief asks; examples in `cmt-fastclock/gen/`): `renders.py <rev>` writes
+8b. **Order-ready packages** (when the brief asks; examples in `cmt-fastclock/gen/`, run with your own Python with PyMuPDF
+   and Pillow, after a full `run.py`, from inside the project folder, in this order: `python gen/renders.py rev3`,
+   `python gen/renders.py rev3 --assembly`, `python gen/packages.py rev3`): `renders.py <rev>` writes
    top/bottom/front/left/iso renders, a 1:1 dimensioned measure sheet and positions list, and with
    `--assembly` a black-and-white assembly drawing (designators, pin 1, polarity, edge dimensions).
    `packages.py <rev>` builds a turnkey zip (Gerbers, fab BOM, centroid with designators asserted equal to the
    BOM, assembly PDF, notes, README), a bare-board zip (reader BOM CSV/PDF, build order PDF), a shared-project
    folder, the STEP with models, and case inputs (heights, holes, window, jack, panel holes). A case can be
    drafted as a partgen enclosure spec and validated against partgen's `spec_schema.json`; building and
-   printing it is the owner's call. Nothing is uploaded to a fab or ordered.
+   printing it is the owner's call. Until a board has been built and tested, every package says so
+   (`NOT_BUILT` in `packages.py`). Nothing is uploaded to a fab or ordered.
 9. **Deliver and record.** Put the outputs where the brief says. Report the board size, the ERC and DRC results, every waiver
    and every guess. Update `NOTEBOOK.md`.

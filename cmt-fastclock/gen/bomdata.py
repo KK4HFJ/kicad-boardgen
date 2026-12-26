@@ -49,23 +49,23 @@ EXTRA = {
                     'MPN': 'C322C103K5R5TA', 'Mouser': '80-C322C103K5R', 'DigiKey': '399-4326-ND', 'Package': 'Radial, 5.08 mm lead spacing'},
     ('1n', ''): {'Description': 'Ceramic capacitor 1 nF (1000 pF) 50 V C0G, radial, 5.08 mm lead spacing', 'Manufacturer': 'KEMET',
                  'MPN': 'C322C102J5G5TA', 'Mouser': '80-C322C102J5G', 'DigiKey': '399-9790-ND', 'Package': 'Radial, 5.08 mm lead spacing'},
-    ('100u', ''): {'Description': 'Aluminium electrolytic 100 uF 50 V, 20 %, 105 C (slow timing)', 'Manufacturer': 'Nichicon',
+    ('100u', ''): {'Description': 'Aluminum electrolytic 100 uF 50 V, 20 %, 105 C (slow timing)', 'Manufacturer': 'Nichicon',
                    'MPN': 'UVZ1H101MPD', 'Mouser': '647-UVZ1H101MPD', 'DigiKey': '493-1341-ND',
-                   'Package': 'Radial can 8 x 11.5 mm, 3.5 mm pitch (polarised)'},
-    ('10u', ''): {'Description': 'Aluminium electrolytic 10 uF 25 V, 20 %, 85 C (Start of Day RC)', 'Manufacturer': 'KEMET',
+                   'Package': 'Radial can 8 x 11.5 mm, 3.5 mm pitch (polarized)'},
+    ('10u', ''): {'Description': 'Aluminum electrolytic 10 uF 25 V, 20 %, 85 C (Start of Day RC)', 'Manufacturer': 'KEMET',
                   'MPN': 'ESK106M025AC3AA', 'Mouser': '80-ESK106M025AC3AA', 'DigiKey': '399-ESK106M025AC3AA-ND',
-                  'Package': 'Radial can 5 mm dia, 2.0 mm pitch (polarised)'},
-    ('12V DC jack', ''): {'Description': 'DC power jack for 2.1 x 5.5 mm plugs (2.0 mm centre pin), right angle, centre positive, 8 A',
+                  'Package': 'Radial can 5 mm dia, 2.0 mm pitch (polarized)'},
+    ('12V DC jack', ''): {'Description': 'DC power jack for 2.1 x 5.5 mm plugs (2.0 mm center pin), right angle, center positive, 8 A',
                           'Manufacturer': 'Same Sky (CUI)', 'MPN': 'PJ-063AH', 'Mouser': '490-PJ-063AH', 'DigiKey': 'CP-063AH-ND',
                           'Package': 'THT right-angle barrel jack, 10 x 13 x 9 mm', 'Notes': 'J1 or J7 supplies 12 V'},
     ('12V IN', ''): TB2, ('RUN/STOP', ''): TB2, ('START', ''): TB2,
     ('MINUTE', 'TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal'): TB2,
     ('FAST', ''): TB3, ('RATE', ''): TB3,
-    ('100k RATE', ''): {'Description': 'Panel potentiometer 100k linear (rate)', 'Notes': 'panel; wire to J6'},
-    ('RUN/STOP toggle', ''): {'Description': 'SPST toggle', 'Notes': 'panel; wire to J2'},
-    ('START OF DAY', ''): {'Description': 'Push button, normally open', 'Notes': 'panel; wire to J3'},
-    ('MINUTE', ''): {'Description': 'Push button, normally open', 'Notes': 'panel; wire to J4'},
-    ('FAST momentary', ''): {'Description': 'SPDT momentary (on)-on toggle or push switch', 'Notes': 'panel; wire to J5 NC/COM/NO'},
+    ('100k RATE', ''): {'Description': 'Panel potentiometer 100k linear (rate)', 'Notes': 'wire to J6'},
+    ('RUN/STOP toggle', ''): {'Description': 'SPST toggle', 'Notes': 'wire to J2'},
+    ('START OF DAY', ''): {'Description': 'Push button, normally open', 'Notes': 'wire to J3'},
+    ('MINUTE', ''): {'Description': 'Push button, normally open', 'Notes': 'wire to J4'},
+    ('FAST momentary', ''): {'Description': 'SPDT momentary (on)-on toggle or push switch', 'Notes': 'wire to J5 NC/COM/NO'},
 }
 # not footprints of their own: sockets go under the ICs; the adapter is off-board
 SOCKETS = [  # (pins, refs, MPN, Mouser, DigiKey, Jameco)
@@ -73,11 +73,11 @@ SOCKETS = [  # (pins, refs, MPN, Mouser, DigiKey, Jameco)
     (14, ['U10', 'U11'], '1-2199298-3', '571-1-2199298-3', 'A120348-ND', '112214'),
     (8, ['U1'], '1-2199298-2', '571-1-2199298-2', 'A120347-ND', '112206'),
 ]
-ADAPTER = {'Description': 'Wall adapter 12 V DC 1 A (12 W), regulated, 2.1 x 5.5 mm plug, centre positive (US plug)',
+ADAPTER = {'Description': 'Wall adapter 12 V DC 1 A (12 W), regulated, 2.1 x 5.5 mm plug, center positive (US plug)',
            'Manufacturer': 'Triad Magnetics', 'MPN': 'WSU120-1000', 'Mouser': '553-WSU120-1000', 'DigiKey': '237-1455-ND',
            'Jameco': '252824 (ReliaPro HK-AR-120A100-US, equivalent)',
-           'Notes': 'optional, for J7; any regulated 12 V 1 A centre-positive 2.1 mm adapter'}
-JAMECO = {  # value -> Jameco number (equivalent part where Jameco has no exact match)
+           'Notes': 'any regulated 12 V 1 A center-positive 2.1 mm adapter'}
+JAMECO = {  # value of a part on the board -> Jameco number (equivalent part where Jameco has no exact match)
     'CD4511BE': '13493', 'CD4081BE': '13354', 'CD40106BE': '893179 (or 74C14 44257)', 'NE555P': '27422', '1N4148': '36038',
     'red 5mm': '333973 (generic 5 mm red diffused)', '1k': '690865 (carbon film 5%)', '1.5k': '690902 (carbon film 5%)',
     '10k': '691104 (carbon film 5%)', '62k': '691294 (carbon film 5%)', '100k': '691340 (carbon film 5%)',

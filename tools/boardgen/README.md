@@ -37,7 +37,7 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
 
 Run everything: `python tools/boardgen/run.py <project>`; or steps:
 `python tools/boardgen/run.py <project> sch erc netlist netcheck sim`.
-Steps: parts, sch, erc, netlist, netcheck, sim, dsn, route, finish, drc, export. Outputs go to `<project>/out/`.
+Steps: parts, sch, erc, netlist, netcheck, sim, dsn, route, finish, drc, clearance, signoff, export. Outputs go to `<project>/out/`.
 
 ## Rules it enforces (don't weaken a check to make it pass)
 

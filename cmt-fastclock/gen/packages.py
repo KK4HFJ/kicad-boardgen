@@ -1,9 +1,11 @@
-"""Build the PCBWay packages, the shared-project folder and case-inputs.md (system python: needs pymupdf).
-Run after `run.py cmt-fastclock export` and `KiCad python gen/renders.py rev3` (+ --assembly):
+"""Build the PCBWay packages, the shared-project folder and case-inputs.md. Needs PyMuPDF (pip install pymupdf).
+Run from cmt-fastclock/, after a full `run.py cmt-fastclock`:
+    python gen/renders.py rev3
+    python gen/renders.py rev3 --assembly
     python gen/packages.py rev3
 Writes out/packages/: cmt-fastclock_PCBWay_assembled.zip (A), cmt-fastclock_bare-board_DIY.zip (B),
 shared-project/, cmt-fastclock.step, case-inputs.md, partgen-case-draft.json. Nothing is uploaded anywhere."""
-import os, sys, csv, json, shutil, subprocess, zipfile, importlib.util, html, glob
+import os, re, sys, csv, json, shutil, subprocess, zipfile, importlib.util, html, glob
 
 HERE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 NAME = 'cmt-fastclock'
@@ -12,6 +14,10 @@ OUT = os.path.join(HERE, 'out')
 PK = os.path.join(OUT, 'packages')
 CLI = os.path.join(os.environ.get('KICAD_DIR', os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'KiCad', '10.0')), 'bin', 'kicad-cli.exe')
 DATE = '2026-12-21'
+# Goes into every package. Set it to '' once a board has been built and tested.
+NOT_BUILT = ('> **NOT BUILT YET.** This design has passed every check, but nobody has made one and powered it up. '
+             'Please do not order it until the project page says that a board has been built and tested.\n\n')
+NOT_BUILT_HTML = '<p><b>NOT BUILT YET.</b> Nobody has made this board and powered it up. Please do not order it yet.</p>' if NOT_BUILT else ''
 W, H = 130.0, 134.0
 spec = importlib.util.spec_from_file_location('bomdata', os.path.join(HERE, 'gen', 'bomdata.py'))
 bd = importlib.util.module_from_spec(spec); spec.loader.exec_module(bd)
@@ -20,8 +26,11 @@ import pymupdf
 REND = os.path.join(OUT, f'renders-{REV}')
 GERBERS = os.path.join(OUT, f'{NAME}-gerbers.zip')
 ASSY = os.path.join(REND, f'{NAME}-assembly-top.pdf')
-for p in (GERBERS, ASSY, os.path.join(REND, f'{NAME}-top.png')):
-    assert os.path.exists(p), 'missing ' + p
+for p, how in ((GERBERS, f'python tools/boardgen/run.py {NAME}   (the full run, from the main folder: running a single check retires the zip)'),
+               (os.path.join(REND, f'{NAME}-top.png'), f'python gen/renders.py {REV}'),
+               (ASSY, f'python gen/renders.py {REV} --assembly')):
+    if not os.path.exists(p):
+        raise SystemExit(f'No current {os.path.basename(p)}. First run: {how}')
 
 
 def nat(r):
@@ -94,7 +103,7 @@ def pcbway_bom(path, cent):
 
 
 def reader_bom(csv_path, pdf_path):
-    rows = board_rows()
+    rows = sorted(board_rows(), key=lambda r: r['Type'] != 'Thru-hole')          # board parts first, then the panel's
     cols = ['Item', 'Qty', 'Designators', 'Value', 'Description', 'Manufacturer', 'MPN', 'Mouser #', 'DigiKey #',
             'Jameco # (check)', 'Notes']
     out = []
@@ -105,15 +114,15 @@ def reader_bom(csv_path, pdf_path):
             note = 'OPTIONAL. ' + note
         out.append([r['Qty'], ' '.join(r['refs']), r['Value'], x.get('Description', r['Description']),
                     x.get('Manufacturer', ''), x.get('MPN', ''), x.get('Mouser', ''), x.get('DigiKey', ''),
-                    bd.JAMECO.get(r['Value'], '' if not board else 'not stocked' if r['Value'] in ('CD40192BE', 'SC10-21EWA') else ''),
-                    ('' if board else 'PANEL PART, wired to the terminals. ') + note])
+                    '' if not board else bd.JAMECO.get(r['Value'], 'not stocked' if r['Value'] in ('CD40192BE', 'SC10-21EWA') else ''),
+                    ('' if board else 'PANEL PART: ') + note])
     for pins, refs, mpn, mou, dk, jam in bd.SOCKETS:
         out.append([len(refs), ' '.join(refs) + ' (sockets)', 'DIP-%d socket' % pins,
                     'IC socket DIP-%d, 0.3 in, open frame' % pins, 'TE Connectivity', mpn, mou, dk, jam,
                     'solder the socket, then plug the IC in'])
     a = bd.ADAPTER
     out.append([1, '(off-board)', '12 V 1 A adapter', a['Description'], a['Manufacturer'], a['MPN'], a['Mouser'],
-                a['DigiKey'], a['Jameco'], 'OPTIONAL, for J7. ' + a['Notes']])
+                a['DigiKey'], a['Jameco'], 'OPTIONAL, for J7: ' + a['Notes']])
     with open(csv_path, 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow([bd.TITLE + ' Distributor numbers looked up ' + DATE + '; Jameco numbers from jameco.com search results, check each.'])
@@ -122,14 +131,20 @@ def reader_bom(csv_path, pdf_path):
             w.writerow([i] + r)
     # PDF
     th = ''.join('<th>%s</th>' % html.escape(c) for c in cols)
-    trs = ''.join('<tr>' + ''.join('<td>%s</td>' % html.escape(str(c)) for c in [i] + r) + '</tr>' for i, r in enumerate(out, 1))
+    trs = ['<tr>' + ''.join('<td>%s</td>' % html.escape(str(c)) for c in [i] + r) + '</tr>' for i, r in enumerate(out, 1)]
+    nb = sum(r['Type'] == 'Thru-hole' for r in rows)
+    nr = next(i for i, r in enumerate(rows) if r['refs'][0].startswith('R'))      # page 2 starts at the resistors
+    table = lambda title, part: f'<h2>{title}</h2><table><tr>{th}</tr>{"".join(part)}</table>'
     body = (f'<h1>Chilkoot fast clock, {REV}: parts list</h1>'
-            f'<p>Running the Railroad, Book Six. Board parts are through-hole. Panel parts (pot and switches) are wired '
+            f'{NOT_BUILT_HTML}<p>Running the Railroad, Book Six. Board parts are through-hole. Panel parts (pot and switches) are wired '
             f'to the screw terminals J2-J6. Mouser and DigiKey numbers looked up {DATE}; Jameco numbers come from '
             f'jameco.com search results, so check each on its page (Jameco has no CD40192 or SC10-21EWA: get those from '
             f'Mouser). J7 and the wall adapter are optional: power the clock from J1 or from J7.</p>'
-            f'<table><tr>{th}</tr>{trs}</table>')
-    pdf_html(pdf_path, body, landscape=True, font=6.2)
+            + table('On the board: capacitors, diodes, displays and connectors', trs[:nr]))
+    body2 = (NOT_BUILT_HTML + table('On the board: resistors and chips', trs[nr:nb])
+             + table('Panel parts, IC sockets and wall adapter', trs[nb:]))
+    pages = pdf_html(pdf_path, body, body2, landscape=True, font=6.2)
+    assert pages == 2, 'parts list runs to %d pages' % pages
     return out
 
 
@@ -142,31 +157,35 @@ th {background-color: #e8e8e8;}
 """
 
 
-def pdf_html(path, body, landscape=False, font=9.0):
+def pdf_html(path, *bodies, landscape=False, font=9.0):
+    """Each body starts on a new page."""
     r = pymupdf.paper_rect('letter-l' if landscape else 'letter')
     where = r + (28, 28, -28, -28)
-    story = pymupdf.Story(html=body, user_css=CSS % {'f': font})
     wr = pymupdf.DocumentWriter(path)
-    more = True; pages = 0
-    while more:
-        dev = wr.begin_page(r)
-        more, _ = story.place(where)
-        story.draw(dev)
-        wr.end_page(); pages += 1
+    pages = 0
+    for body in bodies:
+        story = pymupdf.Story(html=body, user_css=CSS % {'f': font})
+        more = True
+        while more:
+            dev = wr.begin_page(r)
+            more, _ = story.place(where)
+            story.draw(dev)
+            wr.end_page(); pages += 1
     wr.close()
     return pages
 
 
 BUILD_ORDER = """<h1>Chilkoot fast clock, {rev}: build order</h1>
+{warn_html}
 <p>One page. Low parts first so the board lies flat while you solder; displays last. Check each part against the
 assembly drawing (designators, pin 1, polarity) before you solder it.</p>
 <ol>
 <li><b>IC sockets</b> (U1-U11): 8 x 16-pin, 2 x 14-pin, 1 x 8-pin. Notch to the silkscreen notch. Solder two corner
 pins, check the socket is flat, then the rest. Do not plug the ICs in yet.</li>
 <li><b>Resistors</b>: R9-R36 1k (28, segment resistors), R8 1.5k, R1 R3 R4 10k, R2 62k, R5 R6 R37 100k, R7 1M.
-Not polarised.</li>
+Not polarized.</li>
 <li><b>Diodes</b> D1-D4 1N4148: band to the silkscreen bar (K).</li>
-<li><b>Ceramic capacitors</b>: C7-C17 and C18 0.1 uF, C3 0.01 uF, C5 1 nF. Not polarised. Then the film capacitor
+<li><b>Ceramic capacitors</b>: C6-C18 0.1 uF, C3 0.01 uF, C5 1 nF. Not polarized. Then the film capacitor
 C2 0.1 uF.</li>
 <li><b>Electrolytics</b>: C4 10 uF, C1 100 uF. Long lead (+) to the "+" pad; the stripe on the can is minus.</li>
 <li><b>Screw terminals</b> J1-J6, wire entries facing the board edge. Optional: <b>J7</b> DC jack, mouth flush with
@@ -188,9 +207,18 @@ it, FAST runs it fast while held. Set the rate with the pot (about 4:1 near the 
 <p>No conformal coating. Board design CC BY 4.0. Running the Railroad, Book Six: kk4hfj.com/?p=chilkoot</p>
 """
 
+
+def build_order_parts():
+    """Every designator the build order names, with ranges such as C6-C18 written out."""
+    refs = set()
+    for a, m, b, n in re.findall(r'\b([A-Z]+)(\d+)(?:-([A-Z]+)(\d+))?\b', re.sub(r'<[^>]+>', ' ', BUILD_ORDER)):
+        refs |= {f'{a}{i}' for i in range(int(m), int(n or m) + 1)} if b in ('', a) else set()
+    return refs
+
+
 README_A = """# cmt-fastclock_PCBWay_assembled ({rev}, {date})
 
-Turnkey through-hole assembly package for the Chilkoot fast clock (Running the Railroad, Book Six).
+{warn}Turnkey through-hole assembly package for the Chilkoot fast clock (Running the Railroad, Book Six).
 Board: 130 x 134 mm, 2 layers.
 
 ## Where to upload on pcbway.com
@@ -211,7 +239,7 @@ Board: 130 x 134 mm, 2 layers.
 |---|---|
 | `{name}-gerbers.zip` | Gerbers (F/B copper, mask, silkscreen, outline) + drill file + drill map |
 | `{name}_PCBWay_BOM.csv` | Item, Designator, Qty, Manufacturer, MPN, Description, Package, Type. All THT. Designators match the centroid. IC sockets are listed with the IC designators they go under. |
-| `{name}_centroid.csv` | KiCad position file, every footprint (THT included, mounting holes excluded). Origin: the board's lower-left corner, x right, y up, mm. Positions are KiCad footprint origins: for DIP sockets, terminal blocks, LEDs and J7 that is pin 1, not the body centre. |
+| `{name}_centroid.csv` | KiCad position file, every footprint (THT included, mounting holes excluded). Origin: the board's lower-left corner, x right, y up, mm. Positions are KiCad footprint origins: for DIP sockets, terminal blocks, LEDs and J7 that is pin 1, not the body center. |
 | `{name}-assembly-top.pdf` | Top assembly drawing: designators, pin-1 marks, electrolytic +, LED flats, display orientation (DP corner down), J7 edge position. The same marks are on the silkscreen. |
 | `ASSEMBLY-NOTES.txt` | Sockets, off-board panel parts, no conformal coat |
 
@@ -223,7 +251,7 @@ Design CC BY 4.0.
 
 README_B = """# cmt-fastclock_bare-board_DIY ({rev}, {date})
 
-Bare boards plus everything a reader needs to build the Chilkoot fast clock (Running the Railroad, Book Six).
+{warn}Bare boards plus everything a reader needs to build the Chilkoot fast clock (Running the Railroad, Book Six).
 Board: 130 x 134 mm, 2 layers, all parts through-hole.
 
 ## Where to upload on pcbway.com
@@ -244,7 +272,7 @@ Board: 130 x 134 mm, 2 layers, all parts through-hole.
 | `{name}-assembly-top.pdf` | Assembly drawing: designators, pin 1, +, LED flats, display orientation, J7 position |
 | `BUILD-ORDER.pdf` | One page: sockets and resistors first, displays last, power checks, test |
 
-Power: 12 V DC regulated, about 0.3 A, on J1 (screw terminal, + and -) **or** J7 (2.1 mm jack, centre
+Power: 12 V DC regulated, about 0.3 A, on J1 (screw terminal, + and -) **or** J7 (2.1 mm jack, center
 positive). They are in parallel: use one.
 
 Shared project: these files are laid out for a PCBWay Shared Project, but no shared project has been created.
@@ -269,7 +297,7 @@ NOTES_A = """ASSEMBLY NOTES - Chilkoot fast clock {rev} ({date})
 
 DESC = """# Chilkoot Mining & Timber fast clock (no microcontroller)
 
-A four-digit model railroad fast clock built from plain CMOS logic: a 555 sets the pace, four CD40192 counters
+{warn}A four-digit model railroad fast clock built from plain CMOS logic: a 555 sets the pace, four CD40192 counters
 count the minutes and hours, and four CD4511 drivers light 1-inch red LED digits with a blinking-free colon.
 It runs from **12 V DC**, shows **1:00 to 12:59**, and **comes up at 7:00** on power-up, so an operating
 session starts at seven in the morning. A Start of Day button sends it back to 7:00, Minute adds one minute,
@@ -281,7 +309,7 @@ From **Running the Railroad, Book Six**, the addendum "A Fast Clock Without a Co
 
 All parts are through-hole on a 130 x 134 mm two-layer board, with DIP sockets for every chip. The pot and
 switches mount in your case and wire to screw terminals. Power comes in on a screw terminal or a 2.1 mm DC jack
-(centre positive).
+(center positive).
 
 A photo of a built clock will be added here.
 
@@ -296,7 +324,10 @@ def main():
     S = os.path.join(PK, 'shared-project')
     for d in (A, B, S, os.path.join(S, 'images')):
         os.makedirs(d)
-    fmt = dict(rev=REV, date=DATE, name=NAME)
+    fmt = dict(rev=REV, date=DATE, name=NAME, warn=NOT_BUILT, warn_html=NOT_BUILT_HTML)
+    if NOT_BUILT:
+        for d in (A, B, S):
+            open(os.path.join(d, 'NOT-BUILT-YET.txt'), 'w', encoding='utf-8', newline='\n').write(NOT_BUILT.strip('> \n').replace('*', '') + '\n')
     # A
     shutil.copy2(GERBERS, A); shutil.copy2(ASSY, A)
     cent = centroid(os.path.join(A, f'{NAME}_centroid.csv'))
@@ -306,6 +337,8 @@ def main():
     # B
     shutil.copy2(GERBERS, B); shutil.copy2(ASSY, B)
     reader_bom(os.path.join(B, f'{NAME}_reader-BOM.csv'), os.path.join(B, f'{NAME}_reader-BOM.pdf'))
+    left_out = set(cent) - build_order_parts()
+    assert not left_out, f'the build order leaves out {sorted(left_out, key=nat)}'
     pages = pdf_html(os.path.join(B, 'BUILD-ORDER.pdf'), BUILD_ORDER.format(**fmt), font=8.6)
     assert pages == 1, 'build order runs to %d pages' % pages
     open(os.path.join(B, 'README.md'), 'w', encoding='utf-8', newline='\n').write(README_B.format(**fmt))
@@ -316,9 +349,9 @@ def main():
         shutil.copy2(os.path.join(A, f), S)
     for f in (f'{NAME}_reader-BOM.csv', f'{NAME}_reader-BOM.pdf', 'BUILD-ORDER.pdf'):
         shutil.copy2(os.path.join(B, f), S)
-    open(os.path.join(S, 'DESCRIPTION.md'), 'w', encoding='utf-8', newline='\n').write(DESC)
+    open(os.path.join(S, 'DESCRIPTION.md'), 'w', encoding='utf-8', newline='\n').write(DESC.format(**fmt))
     open(os.path.join(S, 'TITLE.txt'), 'w', encoding='utf-8', newline='\n').write(
-        'Chilkoot fast clock: a 1-inch LED model railroad fast clock with no microcontroller (12 V, CD40192/CD4511)\n')
+        ('NOT BUILT YET - ' if NOT_BUILT else '') + 'Chilkoot fast clock: a 1-inch LED model railroad fast clock with no microcontroller (12 V, CD40192/CD4511)\n')
     open(os.path.join(S, 'LICENSE.txt'), 'w', encoding='utf-8', newline='\n').write(
         'Chilkoot Mining & Timber fast clock, board design and documentation\n'
         'Running the Railroad, Book Six - kk4hfj.com/?p=chilkoot\n\n'
