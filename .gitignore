@@ -17,3 +17,6 @@ __pycache__/
 */cmt.kicad_sym
 */cmt.pretty/
 */cmt.3dshapes/
+# private notes and settings
+NOTEBOOK.md
+.env

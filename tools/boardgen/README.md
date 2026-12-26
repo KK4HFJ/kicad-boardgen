@@ -1,6 +1,6 @@
 # boardgen: a board from a parts-and-nets file, checked at every step
 
-Python package for this PC (KiCad 10.0.8, Freerouting 2.5.0, Java 25). It turns a netlist written as Python
+Python package, tested on Windows with KiCad 10.0.8, Freerouting 2.5.0 and Java 25. It turns a netlist written as Python
 (parts, pins, nets, schematic positions) into a KiCad 10 schematic, board, routed copper, checks and fab
 outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that project is the worked example.
 
@@ -13,7 +13,7 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
 | `schgen.py` | system Python | `Design`: parts + nets -> `.kicad_sch` (KiCad 10 format). Every pin gets a 2.54 mm stub and a local label; power pins get power symbols (side-by-side pins on one net share a bus). PWR_FLAGs added. `derive_symbol()` makes a project symbol from a library one with renumbered pins. `show_pins(lib_id)` lists a library symbol's pins. |
 | `netcheck.py` | system Python | KiCad's exported netlist vs the design, pin by pin |
 | `fpgen.py` | system Python | two-row through-hole footprints from datasheet numbers (`two_row_tht`), simple VRML bodies (`vrml_box`, `seven_segment_vrml`), STEP box bodies (`box_step`) so `pcb export step` includes parts that only have a VRML model |
-| `pcbgen.py` | **KiCad's Python** | `place` (fresh board from the netlist, outline with 3-point arcs, edge connectors, refdes), `dsn` (+ silkscreen texts and `silk_shapes` (line/arc/dot/circle, e.g. a centre-positive symbol), outline check, `edge_keepout` strips, Specctra export), `route` (Freerouting headless), `finish` (SES import, GND pours, solid pads, fill) |
+| `pcbgen.py` | **KiCad's Python** | `place` (fresh board from the netlist, outline with 3-point arcs, edge connectors, refdes), `dsn` (+ silkscreen texts and `silk_shapes` (line/arc/dot/circle, e.g. a center-positive symbol), outline check, `edge_keepout` strips, Specctra export), `route` (Freerouting headless), `finish` (SES import, GND pours, solid pads, fill) |
 | `logicsim.py` | system Python | logic-level simulation of CD4000 boards on the exported netlist (40192, 4511, quad gates, inverters, diode-OR, 7-segment read-back) |
 | `bom.py` | system Python | grouped through-hole BOM CSV with manufacturer and distributor numbers, panel parts included |
 | `gates.py` | system Python | what makes a check count: old reports deleted first, ignored checks on, waivers, sign-offs, results tied to the files checked, Gerber zip compared with the board |
@@ -51,7 +51,7 @@ Steps: parts, sch, erc, netlist, netcheck, sim, dsn, route, finish, drc, export.
 
 - `pcbnew.ExportSpecctraDSN` opens a **blocking GUI dialog** ("Board outline is malformed. Run DRC") if the
   outline isn't closed, even from a headless script. pcbgen runs a CLI DRC first and refuses to export.
-  Corner arcs drawn with centre+angle came out open; `SetArcGeometry(start, mid, end)` closes exactly.
+  Corner arcs drawn with center+angle came out open; `SetArcGeometry(start, mid, end)` closes exactly.
 - `board.GetDrawings()` fails through SWIG ("SwigPyObject is not iterable"), so a board can't be cleared in
   place. pcbgen always writes a fresh file and rebuilds deterministically (place is re-run by finish).
 - SWIG "memory leak of type ..." messages on exit are harmless.

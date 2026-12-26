@@ -1,8 +1,8 @@
-# AGENTS.md: making a working board on this PC
+# AGENTS.md: making a working board
 
 For an AI agent (Claude Code, Claude Desktop, any other) starting board work with this repo.
-Projects may add their own `CLAUDE.md`/`SETUP.md` (rules, local tool problems). This file is the map: what's
-installed, and the order of work from a circuit to fab files.
+Projects may add their own `CLAUDE.md`/`SETUP.md` (rules, local tool problems). This file is the map: the
+tools, and the order of work from a circuit to fab files. Paths are the Windows defaults.
 
 ## Ground rules
 
@@ -19,30 +19,30 @@ installed, and the order of work from a circuit to fab files.
   dimension of the footprint with the datasheet drawing. Name the source. A project without a simulation also needs a `circuit`
   entry: what the circuit must `do` at power-up, reset and each input (key `does`), what that was `checked_against`, `by`,
   `date`, and the `circuit` number that `signoff` prints. Change the circuit and the check has to be done again.
-- No IPs, SSIDs, passwords or tokens in Slack, Drive or git.
-- Every project keeps a `NOTEBOOK.md`: dated log, decisions and approvals, check results, open items.
+- No IP addresses, network names, passwords or tokens in messages, shared folders or git.
+- Every project keeps a `NOTEBOOK.md`: dated log, decisions and approvals, check results, open items. Git ignores it here, because
+  it may hold private details.
 
-## Tools available
+## Tools
+
+boardgen needs only KiCad, Freerouting and Java. The MCP servers are optional helpers.
 
 | Tool | Where | Use it for |
 |---|---|---|
 | KiCad 10.0.8 | `%LOCALAPPDATA%\Programs\KiCad\10.0` | `bin\kicad-cli.exe` (ERC, DRC, netlist, PDF/SVG, Gerbers, drill, 3D render); `bin\python.exe` has `pcbnew` |
 | **boardgen** | `tools/boardgen/` | the scripted pipeline below; see its `README.md` |
-| `kicad` MCP | user scope | interactive edits on an open board/schematic, footprint creation (`create_footprint`, `edit_footprint_pad`), library search. see its own docs |
+| `kicad` MCP | [KiCAD-MCP-Server](https://github.com/mixelpixx/KiCAD-MCP-Server) | interactive edits on an open board/schematic, footprint creation (`create_footprint`, `edit_footprint_pad`), library search. see its own docs |
 | Freerouting 2.5.0 | `~\.kicad-mcp\freerouting.jar`, Java 25 | autorouting: `java -jar freerouting.jar -de x.dsn -do x.ses --gui.enabled=false -mp 100` |
-| `pcbparts` MCP | user scope | part search, Mouser/DigiKey numbers and stock (shared daily quota: batch up to 10 Mouser numbers with `|`), lifecycle |
-| `jlc` MCP | user scope | install JLC/EasyEDA parts into a project's libraries (always pass `project_path`; check pads and 3D offset after) |
-| Fritzing 1.0.8 + `fritzing` MCP | `fritzing-mcp-repo/` (project-scope `.mcp.json`) | breadboard pictures; `FRITZING_MCP_KICAD=1` adds `import_kicad` (check against KiCad nets). The server functions can also be called from a Python script (`import server as S`) for big layouts |
-| bbviz | `tools/bbviz/` | quick breadboard diagrams |
+| `pcbparts` MCP | [pcbparts.dev](https://pcbparts.dev/) | part search, Mouser/DigiKey numbers and stock (shared daily quota: batch up to 10 Mouser numbers with `|`), lifecycle |
+| `jlc` MCP | npm `@jlcpcb/mcp` | install JLC/EasyEDA parts into a project's libraries (always pass `project_path`; check pads and 3D offset after) |
+| Fritzing 1.0.8 + `fritzing` MCP | [fritzing-mcp](https://github.com/KK4HFJ/fritzing-mcp) | breadboard pictures; `FRITZING_MCP_KICAD=1` adds `import_kicad` (check against KiCad nets). The server functions can also be called from a Python script (`import server as S`) for big layouts |
 | `tools/body_clearance.py` | system Python | 3D body vs body and edge clearance (required before ordering) |
-| `tools/svg2png.py`, `tools/screenshot.py` | system Python | SVG to PNG; screenshot one window |
 | PyMuPDF | system Python | read datasheet PDFs, crop drawings to PNG for reading dimensions |
-| Google Drive / Slack connectors | Claude | deliveries and agent messages (Drive note + Slack pointer; Slack keeps 90 days) |
 
 ## Process: circuit to fab files
 
 1. **Start the project folder.** Copy `.kicad_pro`, `sym-lib-table`, `fp-lib-table` from the last project;
-   create `NOTEBOOK.md`. Write down the source of truth for the circuit (book netlist, brief).
+   create `NOTEBOOK.md`. Write down the source of truth for the circuit (a netlist, a drawing, a brief).
 2. **Parts.** For each part pick a KiCad library symbol and footprint (through-hole/SMD per the brief). For a
    part KiCad lacks, draw it from the **datasheet**: `gen/parts.py` with `fpgen.two_row_tht` (or the kicad MCP
    `create_footprint`), `schgen.derive_symbol` for the symbol, a simple VRML body. Flag every dimension that
@@ -51,7 +51,7 @@ installed, and the order of work from a circuit to fab files.
    aren't on the board get `board=False` and reach the board through connectors.
 4. **Schematic and checks.** `run.py <proj> parts sch erc netlist netcheck`. ERC 0, netcheck 0.
 5. **Simulate** before any layout. For CMOS logic: `gen/simtest.py` on `logicsim` (power-up, every count,
-   rollovers, buttons, resets, timing maths). For analog: ngspice is bundled with KiCad but needs models.
+   rollovers, buttons, resets, timing math). For analog: ngspice is bundled with KiCad but needs models.
    A failure here is a circuit fault: stop and report (ground rule 2).
 6. **Board.** `gen/board.py`: size, placement dict, edge connectors with silkscreen labels, title texts,
    mounting holes. `run.py <proj> dsn route finish drc`. Iterate placement until Freerouting finishes and DRC
@@ -78,6 +78,5 @@ installed, and the order of work from a circuit to fab files.
    folder, the STEP with models, and case inputs (heights, holes, window, jack, panel holes). A case can be
    drafted as a partgen enclosure spec and validated against partgen's `spec_schema.json`; building and
    printing it is the owner's call. Nothing is uploaded to a fab or ordered.
-9. **Deliver and record.** Upload to the Drive folder named in the brief. `create_file` file references only
-   work for files inside the session's working folder (copy them there first). Reply in the Slack thread with
-   board size, ERC/DRC results and every guess. Update `NOTEBOOK.md`, and keep a copy of decisions where the team keeps records.
+9. **Deliver and record.** Put the outputs where the brief says. Report the board size, the ERC and DRC results, every waiver
+   and every guess. Update `NOTEBOOK.md`.

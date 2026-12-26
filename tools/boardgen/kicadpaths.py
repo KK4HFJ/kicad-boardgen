@@ -1,4 +1,4 @@
-"""Where things live on this PC (override with environment variables)."""
+"""Where KiCad, Freerouting and Java live (override with environment variables)."""
 import os
 KICAD = os.environ.get('KICAD_DIR', os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'KiCad', '10.0'))
 KICAD_CLI = os.path.join(KICAD, 'bin', 'kicad-cli.exe')

@@ -24,7 +24,8 @@ import os
 import re
 import sys
 
-KDIR = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'KiCad', '10.0', 'share', 'kicad', '3dmodels')
+KDIR = os.path.join(os.environ.get('KICAD_DIR', os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'KiCad', '10.0')),
+                    'share', 'kicad', '3dmodels')
 ARC_STEPS = 32
 
 

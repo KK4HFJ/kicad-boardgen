@@ -44,7 +44,7 @@ def run(t, p, *steps, **env):
     if os.name == 'nt': cli = os.path.join(t, 'k.cmd'); open(cli, 'w').write('@"%s" "%s" %%*\n' % (sys.executable, os.path.join(HERE, 'fake_kicad.py')))
     else: cli = os.path.join(t, 'k'); open(cli, 'w').write('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, os.path.join(HERE, 'fake_kicad.py'))); os.chmod(cli, 0o755)
     code = "import sys; sys.path.insert(0, %r); from boardgen import kicadpaths; kicadpaths.KICAD_CLI = %r; kicadpaths.KICAD_PY = sys.executable; sys.argv = %r; from boardgen import run; run.main()" % (TOOLS, cli, ['run.py', p, *steps])
-    r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env={**os.environ, 'LOCALAPPDATA': t, **env})
+    r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k != 'KICAD_DIR'}, 'LOCALAPPDATA': t, **env})
     return r.returncode, r.stdout + r.stderr
 
 ALL = ('erc', 'netlist', 'netcheck', 'sim', 'drc', 'clearance', 'signoff', 'export')
