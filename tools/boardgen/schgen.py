@@ -149,20 +149,23 @@ class Design:
         for (ox, net), pts in groups:
             bx = pts[0][1]; ys_ = [q[0] for q in pts]
             others = [v for v in occupied.get(ox, []) if v not in ys_]
-            down_free = not any(ys_[-1] < v <= ys_[-1] + 5.08 for v in others)
-            up_free = not any(ys_[0] - 5.08 <= v < ys_[0] for v in others)
+            room = 5.08 + 0.01               # rounding: a pin exactly 5.08 away must count as in the way
+            down_free = not any(ys_[-1] < v <= ys_[-1] + room for v in others)
+            up_free = not any(ys_[0] - room <= v < ys_[0] for v in others)
             want_down = net in self.ground_nets
             if want_down and down_free: go = 1
             elif not want_down and up_free: go = -1
-            elif len(pts) > 1: go = 1 if down_free else -1
-            else: go = 0
-            if go == 0: self._power(net, bx, pts[0][0], (ox, 0)); continue
-            chain = ys_ + [ys_[-1] + 2.54] if go == 1 else [ys_[0] - 2.54] + ys_
+            elif len(pts) > 1 and down_free: go = 1
+            elif len(pts) > 1 and up_free: go = -1
+            else: go = 0                     # boxed in, or a single pin: the symbol goes sideways, off the bus
+            mid = ys_[len(ys_) // 2]
+            chain = ys_ if go == 0 else ys_ + [ys_[-1] + 2.54] if go == 1 else [ys_[0] - 2.54] + ys_
             for a, b in zip(chain, chain[1:]): self._wire(bx, a, bx, b)
             for v in ys_:
-                if v != chain[0] and v != chain[-1]:
+                if (v != chain[0] and v != chain[-1]) or (go == 0 and len(pts) > 1 and v == mid):
                     self.items.append([S('junction'), [S('at'), r2(bx), r2(v)], [S('diameter'), 0], [S('color'), 0, 0, 0, 0], [S('uuid'), self.uid('j', r2(bx), r2(v))]])
-            self._power(net, bx, chain[-1] if go == 1 else chain[0], (0, go))
+            if go == 0: self._power(net, bx, mid, (ox, 0))
+            else: self._power(net, bx, chain[-1] if go == 1 else chain[0], (0, go))
 
     def _flags(self):
         """PWR_FLAG on every power net (the supply comes in on a connector)."""

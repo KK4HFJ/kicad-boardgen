@@ -18,6 +18,7 @@ outputs, without the GUI. First used on `cmt-fastclock` (2026-12-21); that proje
 | `bom.py` | system Python | grouped through-hole BOM CSV with manufacturer and distributor numbers, panel parts included |
 | `gates.py` | system Python | what makes a check count: old reports deleted first, ignored checks on, waivers, sign-offs, results tied to the files checked, Gerber zip compared with the board |
 | `tests/test_gates.py` | system Python | past mistakes put back one at a time; no KiCad needed |
+| `tests/test_schgen.py` | system Python | reads the wires back out of generated schematics and compares them with the design: boxed-in power pins, rounding, 3,000 random parts; no KiCad needed |
 | `run.py` | system Python | the whole pipeline, stopping at the first failure |
 
 ## A project using it
